@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000">
+<title>Ay Süpürücüleri</title>
+<link rel="stylesheet" href="../../shared/ui.css">
+<style>
+.money{font-size:22px;font-weight:800;color:#ffe08a}.money small{font-size:13px;color:#cfd6ff;font-weight:600}
+#prog{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:10;width:min(420px,46vw);text-align:center}
+#prog .bar{height:12px;border-radius:8px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:6px}
+#prog .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7fd4ff,#ffffff);box-shadow:0 0 12px #7fd4ff}
+.tools{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:12;display:flex;gap:8px}
+.tools button{min-width:58px;padding:8px 10px;font-size:12px;background:rgba(12,16,40,.6);border:1px solid rgba(255,255,255,.15);backdrop-filter:blur(8px)}
+.tools button.on{background:rgba(127,212,255,.35);border-color:#7fd4ff}
+.tools button b{display:block;font-size:20px}
+.topbtn{position:fixed;z-index:12;top:12px;right:12px;display:flex;gap:8px}
+.topbtn button{background:rgba(12,16,40,.6);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(8px)}
+#netb{position:fixed;right:12px;top:62px;z-index:10;font-size:13px}
+#shop .card{width:min(640px,100%);max-height:88vh;overflow:auto}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:12px}
+.item{padding:12px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+.item h3{margin:0 0 4px;font-size:15px}.item p{margin:0 0 8px;font-size:12px;opacity:.75}
+.item button{width:100%;background:linear-gradient(90deg,#3b6cff,#a04bff)}
+.item button:disabled{background:rgba(255,255,255,.1);opacity:.6}
+.item.own{border-color:#7dff6a55}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+@media (max-width:700px){#prog{top:60px;width:70vw}.tools{bottom:auto;top:110px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="panel tl"><div class="money">🪙 <span id="money">0</span></div><small id="toolname"></small><br><small id="mult"></small></div>
+<div id="prog" class="panel"><b>AY TEMİZLİĞİ</b> <span id="pct">%0</span><div class="bar"><i id="bar"></i></div></div>
+<div class="topbtn"><button id="bshop">🛒 Mağaza</button><button id="bauto">✨ Oto: Kapalı</button><button id="blobby">🚪 Lobi</button></div>
+<div id="netb" class="panel">Bağlanıyor…</div>
+<div class="tools" id="tools"></div>
+<div id="hint" class="hint"></div>
+<div id="toast" class="toast"></div>
+<div id="flash" class="on"></div>
+<div id="shop" class="overlay hidden"><div class="card">
+  <div class="row"><h1 style="font-size:22px">AY MAĞAZASI</h1><button id="bclose">✕</button></div>
+  <div class="money">🪙 <span id="money2">0</span> <small>· ekipçe ortak para</small></div>
+  <div class="items" id="items"></div>
+</div></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

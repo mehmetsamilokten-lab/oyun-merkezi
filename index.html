@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f4ecdc">
+<title>Oyun Merkezi</title>
+<link rel="stylesheet" href="shared/ui.css">
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" class="hidden">
+  <div class="panel tl"><b>OYUN MERKEZİ</b><br><span id="who"></span></div>
+  <div class="panel tr" id="net">Bağlanıyor…</div>
+  <div id="hint" class="hint"></div>
+  <div id="toast" class="toast"></div>
+</div>
+<div id="flash"></div>
+<div id="start" class="overlay">
+  <div class="card">
+    <h1>OYUN MERKEZİ</h1>
+    <p class="sub">Arkadaşlarınla aynı oda kodunu yaz, lobide buluşun, kapılardan oyunlara ışınlanın.</p>
+    <label>Adın<input id="iname" maxlength="14" placeholder="ör. oflustrabon"></label>
+    <label>Oda kodu<input id="iroom" maxlength="20" placeholder="ekip"></label>
+    <div class="swatches" id="sw"></div>
+    <button id="go" class="big">Lobiye Gir</button>
+    <p class="small" id="ctrl"></p>
+  </div>
+</div>
+<script type="module" src="lobby.js"></script>
+</body>
+</html>
