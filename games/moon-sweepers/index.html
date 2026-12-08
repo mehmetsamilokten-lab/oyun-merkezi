@@ -8,45 +8,81 @@
 <title>Ay Süpürücüleri</title>
 <link rel="stylesheet" href="../../shared/ui.css">
 <style>
-.money{font-size:22px;font-weight:800;color:#ffe08a}.money small{font-size:13px;color:#cfd6ff;font-weight:600}
-#prog{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:10;width:min(420px,46vw);text-align:center}
-#prog .bar{height:12px;border-radius:8px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:6px}
-#prog .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7fd4ff,#ffffff);box-shadow:0 0 12px #7fd4ff}
-.tools{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:12;display:flex;gap:8px}
-.tools button{min-width:58px;padding:8px 10px;font-size:12px;background:rgba(12,16,40,.6);border:1px solid rgba(255,255,255,.15);backdrop-filter:blur(8px)}
-.tools button.on{background:rgba(127,212,255,.35);border-color:#7fd4ff}
-.tools button b{display:block;font-size:20px}
-.topbtn{position:fixed;z-index:12;top:12px;right:12px;display:flex;gap:8px}
-.topbtn button{background:rgba(12,16,40,.6);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(8px)}
-#netb{position:fixed;right:12px;top:62px;z-index:10;font-size:13px}
-#shop .card{width:min(640px,100%);max-height:88vh;overflow:auto}
-.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:12px}
-.item{padding:12px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
-.item h3{margin:0 0 4px;font-size:15px}.item p{margin:0 0 8px;font-size:12px;opacity:.75}
-.item button{width:100%;background:linear-gradient(90deg,#3b6cff,#a04bff)}
-.item button:disabled{background:rgba(255,255,255,.1);opacity:.6}
-.item.own{border-color:#7dff6a55}
-.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
-@media (max-width:700px){#prog{top:60px;width:70vw}.tools{bottom:auto;top:110px}}
+:root{--or:#ff7a1a;--dk:rgba(16,18,24,.88)}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+.cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.85);z-index:9;pointer-events:none;box-shadow:0 0 4px #000}
+#prompt{position:fixed;left:50%;top:calc(50% + 28px);transform:translateX(-50%);z-index:10;padding:6px 14px;border-radius:6px;background:var(--dk);border-left:3px solid var(--or);font-weight:700;font-size:14px;opacity:0;transition:opacity .15s;pointer-events:none;white-space:nowrap}
+#prompt.on{opacity:1}
+.capbox{position:fixed;left:18px;bottom:18px;z-index:10;display:flex;gap:10px;align-items:flex-end}
+.capbox .tube{width:30px;height:74px;border-radius:6px;border:2px solid rgba(255,255,255,.55);position:relative;overflow:hidden;background:rgba(0,0,0,.35)}
+.capbox .tube i{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(#e8e8ec,#a8a8b0);transition:height .1s}
+.capbox .tube i.full{background:linear-gradient(#ffb000,#ff5a1a)}
+.capbox .lbl{background:var(--or);color:#111;font-weight:800;font-size:11px;padding:1px 6px;border-radius:3px;display:inline-block;text-transform:uppercase}
+.capbox .val{font-size:30px;font-weight:800;line-height:1;text-shadow:0 2px 6px #000}.capbox .val small{font-size:13px;opacity:.85}
+#money-box{position:fixed;right:18px;bottom:18px;z-index:10;font-size:30px;font-weight:800;color:#ffd34a;text-shadow:0 2px 6px #000;display:flex;align-items:center;gap:8px}
+#money-box .coin{width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe9a0,#e0a100);display:flex;align-items:center;justify-content:center;color:#7a5200;font-size:18px}
+.pop{position:absolute;right:0;bottom:36px;font-size:18px;color:#7dff6a;animation:up 1.4s forwards;white-space:nowrap}
+@keyframes up{to{transform:translateY(-50px);opacity:0}}
+.keys{position:fixed;right:16px;top:50%;transform:translateY(-50%);z-index:10;font-size:10px;font-weight:700;text-align:right;line-height:2.1;opacity:.85;text-transform:uppercase}
+.keys b{display:inline-block;min-width:20px;padding:0 4px;margin-left:6px;border-radius:3px;background:#fff;color:#111;text-align:center}
+.top{position:fixed;right:14px;top:12px;z-index:11;display:flex;gap:8px;align-items:center}
+.top button,.chip{background:var(--dk);border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:7px 11px;font-size:13px;font-weight:700;color:#fff}
+.chip b{color:var(--or)}
+#netb{position:fixed;left:14px;top:12px;z-index:10;font-size:12px;opacity:.85}
+#buildbar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:10;background:var(--dk);border-top:2px solid var(--or);padding:8px 16px;border-radius:6px;font-size:13px}
+#toast{background:var(--dk);border-left:4px solid var(--or);border-radius:6px}
+/* paneller */
+#panel .box{width:min(920px,96vw);height:min(560px,88vh);background:#15171d;border:1px solid #2b2f38;border-radius:10px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#panel .hd{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:#1d2028;border-bottom:3px solid var(--or)}
+#panel .hd h2{margin:0;font-size:18px;letter-spacing:.12em}
+#pbody{flex:1;display:flex;gap:12px;padding:12px;min-height:0}
+#pbody .grid{flex:1.6;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;overflow:auto;align-content:start}
+#pbody .grid.mapg{display:flex;align-items:center;justify-content:center}
+#map{width:100%;max-width:470px;aspect-ratio:1;border-radius:8px;border:2px solid var(--or);image-rendering:pixelated}
+.it{background:#20242d;border:1px solid #2f3440;border-radius:8px;padding:10px;cursor:pointer;text-align:center;transition:.12s}
+.it:hover{border-color:#566}.it.on{border-color:var(--or);background:#2a241f}.it.own .pr{color:#7dff6a}
+.it .ic{font-size:30px;height:40px}.it .nm{font-size:12px;font-weight:700;min-height:30px}.it .pr{font-size:12px;color:var(--or);font-weight:800}
+#pbody .det{flex:1;background:#1b1e25;border-radius:8px;padding:14px;overflow:auto}
+.det h3{margin:0 0 6px;color:var(--or)}.det p{font-size:13px;opacity:.85}
+.kv{display:flex;justify-content:space-between;font-size:13px;padding:5px 0;border-bottom:1px solid #2b2f38}
+.buy{display:block;width:100%;margin-top:12px;padding:12px;border-radius:6px;background:var(--or);color:#111;font-weight:800;letter-spacing:.05em}
+.buy:disabled{background:#3a3e48;color:#888}
+/* sözleşme */
+.clip{width:min(520px,94vw);max-height:92vh;overflow:auto;background:#f4f1e8;color:#222;border-radius:10px;padding:22px 26px;border-top:22px solid #6b5a3a;box-shadow:0 20px 60px rgba(0,0,0,.6);font-family:Georgia,serif}
+.clip h2{margin:0;font-family:system-ui;letter-spacing:.08em;font-size:18px}.clip .co{font-family:system-ui;font-size:11px;color:#ff7a1a;font-weight:800;letter-spacing:.2em}
+.clip li{font-size:13px;margin:7px 0}
+.sig{border-bottom:1px solid #333;height:38px;font:italic 26px "Brush Script MT",cursive;color:#1a3fa0;margin:14px 0 4px}
+.clip .row{display:flex;gap:10px;margin-top:14px}.clip .row button{flex:1;padding:12px;border-radius:6px;font-weight:800}
+.final{text-align:center}.final h1{font-size:46px;margin:0;color:#fff;text-shadow:0 0 30px #7fd4ff}
+@media (max-width:760px){.keys{display:none}#pbody{flex-direction:column}#pbody .grid{flex:none;max-height:45%}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div class="panel tl"><div class="money">🪙 <span id="money">0</span></div><small id="toolname"></small><br><small id="mult"></small></div>
-<div id="prog" class="panel"><b>AY TEMİZLİĞİ</b> <span id="pct">%0</span><div class="bar"><i id="bar"></i></div></div>
-<div class="topbtn"><button id="bshop">🛒 Mağaza</button><button id="bauto">✨ Oto: Kapalı</button><button id="blobby">🚪 Lobi</button></div>
-<div id="netb" class="panel">Bağlanıyor…</div>
-<div class="tools" id="tools"></div>
-<div id="hint" class="hint"></div>
+<div class="cross"></div>
+<div id="prompt"></div>
+<div id="netb" class="chip">Bağlanıyor…</div>
+<div class="top">
+  <span class="chip"><span id="dayicon">☀️</span> <span id="clock">06:00</span></span>
+  <span class="chip">SEKTÖR <b id="sec">0/0</b> · <b id="pct">%0</b></span>
+  <button id="bmap">🗺 M</button><button id="bstat">📊</button><button id="bbuild">🔨 B</button><button id="blobby">🚪 Lobi</button>
+</div>
+<div class="keys">Saha kılavuzu <b>H</b><br>İstatistik <b>Tab</b><br>Harita <b>M</b><br>Kapsül <b>Q</b><br>Etkileşim <b>E</b><br>İnşa <b>B</b><br>Aletler <b>1-7</b><br>Temizle <b>🖱</b></div>
+<div class="capbox"><div class="tube"><i id="cap-bar"></i></div><div><span class="lbl" id="cap-name">Diş Fırçası</span><div class="val"><span id="cap-val">0.00</span> <small id="cap-max">/ 0.5 KG</small></div></div></div>
+<div id="money-box"><span id="money">0.00</span><span class="coin">$</span></div>
+<div id="buildbar" class="hidden"></div>
 <div id="toast" class="toast"></div>
 <div id="flash" class="on"></div>
-<div id="shop" class="overlay hidden"><div class="card">
-  <div class="row"><h1 style="font-size:22px">AY MAĞAZASI</h1><button id="bclose">✕</button></div>
-  <div class="money">🪙 <span id="money2">0</span> <small>· ekipçe ortak para</small></div>
-  <div class="items" id="items"></div>
+<div id="panel" class="overlay hidden"><div class="box"><div class="hd"><h2 id="ptitle">PANEL</h2><button id="pclose">✕ Kapat</button></div><div id="pbody"></div></div></div>
+<div id="contract" class="overlay hidden"><div class="clip">
+  <div class="co">LUNAR SURFACE DIVISION</div><h2>İŞ SÖZLEŞMESİ · AY YÜZEY TEMİZLİK PERSONELİ</h2>
+  <ol id="clauses"></ol>
+  <div class="sig" id="sigline"></div><small>Personel imzası</small>
+  <div class="row"><button id="sign" style="background:#ff7a1a;color:#111">İMZALA VE İŞE BAŞLA</button><button id="nosign" style="background:#ddd;color:#333">İMZALAMADAN BAŞLA</button></div>
 </div></div>
+<div id="final" class="overlay hidden"><div class="final"><h1>AY TERTEMİZ!</h1><p id="fstats"></p><p>Şirket memnun. Ama bir ay daha var…</p><button class="buy" id="newmoon" style="max-width:340px;margin:12px auto">🌕 YENİ AY (kazanç x2)</button><button id="keepgo">Bu ayda kal</button></div></div>
 <script type="module" src="main.js"></script>
 </body>
 </html>
