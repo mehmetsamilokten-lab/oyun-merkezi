@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Input, TPController } from '../../shared/input.js';
 import { makeAvatar } from '../../shared/avatar.js';
 import { createRoom, Remotes, params, qs } from '../../shared/net.js';
+import { setupKit } from '../../shared/kit.js';
 
 // ===================== ŞEHİR VERİSİ =====================
 const B = 40, R = 12, N = 5, CITY = N * B + (N + 1) * R; // blok, yol, blok sayısı
@@ -122,6 +123,8 @@ const room = createRoom('robrun-' + P.room, {
     else if (m.t === 'cool') Object.assign(cool, m.c);
     else if (m.t === 'cops') cops = m.c;
     else if (m.t === 'arrest' && m.to === room.id) arrested(m.by);
+    else if (m.t === 'snatch' && m.to === room.id) { if (bag > 0) { send({ t: 'loot', to: m.from, v: bag, by: P.name }); toast(`😱 ${m.by} çantanı kapıp kaçtı! ($${bag})`); bag = 0; ME.kapildi = (ME.kapildi || 0) + 1; } }
+    else if (m.t === 'loot' && m.to === room.id) { bag = Math.min(bagCap() * 2, bag + m.v); ME.kapti = (ME.kapti || 0) + 1; saveMe(); toast(`💰 ${m.by}’in çantasını kaptın! +$${m.v}. Şimdi kaç!`); chime(); }
     else if (m.t === 'stun' && m.to === room.id) { stunT = 3; toast('⚡ Şok yedin!'); }
     else if (m.t === 'heat' && room.isHost) heat[m.id] = { x: m.x, z: m.z, w: m.w, t: performance.now() };
     else if (m.t === 'copstun' && room.isHost) { const c = cops.find(c => c.id === m.id); if (c) c.stun = 6; }
@@ -160,7 +163,7 @@ function robberTick(dt) {
       holdT += dt; $('prog').style.display = 'block'; $('prog').firstChild.style.width = Math.min(100, holdT / need * 100) + '%';
       if (holdT >= need) { holdT = 0; holdTarget = null;
         if (l.alarmBox) { alarmOff[houseKey] = Date.now(); toast('Alarm bozuldu. Sessizce soy!'); }
-        else { if (bag + l.val > bagCap()) toast('Çanta dolu! Parayı motele götür.'); else { bag += l.val; cool[l.id] = Date.now() + 120000; send({ t: 'cool', c: { [l.id]: cool[l.id] } }); chime(); toast(`+$${l.val} çantaya`); const silent = T.house && alarmOff[houseKey]; if (!silent && Math.random() < T.alarm) raise(T.house ? 2 : T.lv >= 3 ? 3 : 1, `🚨 ${T.ad} alarmı çaldı!`); } } }
+        else { if (bag + l.val > bagCap()) toast('Çanta dolu! Parayı motele götür.'); else { bag += l.val; ME.soy = ME.soy || {}; ME.soy[l.tip] = (ME.soy[l.tip] || 0) + 1; cool[l.id] = Date.now() + 120000; send({ t: 'cool', c: { [l.id]: cool[l.id] } }); chime(); toast(`+$${l.val} çantaya`); const silent = T.house && alarmOff[houseKey]; if (!silent && Math.random() < T.alarm) raise(T.house ? 2 : T.lv >= 3 ? 3 : 1, `🚨 ${T.ad} alarmı çaldı!`); } } }
     } else { holdT = 0; $('prog').style.display = 'none'; }
   } else $('prog').style.display = 'none';
   // teslim
@@ -171,12 +174,13 @@ function robberTick(dt) {
   // kara pazar
   const kp = places.karapazar[0]; if (!car && Math.hypot(pl.position.x - kp.x, pl.position.z - (kp.z + 5)) < 6) { txt = 'E: Kara Pazar'; if (input.took('key_KeyE')) shop(); }
   // şok
+  { let tgt = null; for (const [id, r] of remotes.map) if (r.m.ro === 'hirsiz' && (r.m.b || 0) > 0 && r.obj.position.distanceTo(pl.position) < 2.6) tgt = [id, r]; if (tgt && !car) { txt = `F: ${tgt[1].m.n}’in çantasını kap ($${tgt[1].m.b})`; if (input.took('key_KeyF')) { send({ t: 'snatch', to: tgt[0], from: room.id, by: P.name }); siren(); } } }
   if (input.took('key_KeyQ') && (ME.gad.sok || 0) > 0) { const c = cops.find(c => Math.hypot(c.x - pl.position.x, c.z - pl.position.z) < 9); if (c) { ME.gad.sok--; saveMe(); send({ t: 'copstun', id: c.id }); if (room.isHost) c.stun = 6; toast('⚡ Polis bayıldı!'); } }
   hint(txt);
 }
 function bank(v) { ME.bank += v; ME.xp += v; bag = 0; saveMe(); chime(); const L = lvl(); toast(`Banka: $${Math.round(ME.bank)} · Seviye ${L}`); }
 function raise(n, msg) { wanted = Math.min(5, wanted + n); wantT = 0; toast(msg); siren(); }
-function arrested(by) { if (jailT > 0) return; exitCar(); toast(`🚔 Yakalandın! Çantadaki $${bag} yandı.`); bag = 0; wanted = 0; jailT = 15; spawnAt('hapis'); if (by) send({ t: 'say', s: `👮 ${by} bir hırsızı yakaladı!` }); }
+function arrested(by) { if (jailT > 0) return; ME.yakalandi = (ME.yakalandi || 0) + 1; exitCar(); toast(`🚔 Yakalandın! Çantadaki $${bag} yandı.`); bag = 0; wanted = 0; jailT = 15; spawnAt('hapis'); if (by) send({ t: 'say', s: `👮 ${by} bir hırsızı yakaladı!` }); }
 function copTick(dt) {
   let txt = '';
   let near = null, nd = 3; for (const [id, r] of remotes.map) { if (r.m.ro !== 'hirsiz') continue; const d = r.obj.position.distanceTo(pl.position); if (d < nd) { nd = d; near = id; } }
@@ -263,7 +267,7 @@ function loop() {
   heliOn = ME.role === 'hirsiz' && wanted >= 3 && jailT <= 0; heli.visible = heliOn || heli.position.y < 60 && heli.visible;
   if (heli.visible) { const tp = car ? car.m.position : pl.position, ty = heliOn ? 26 : 90; heli.position.x += (tp.x - 6 - heli.position.x) * Math.min(1, dt * .8); heli.position.z += (tp.z - 6 - heli.position.z) * Math.min(1, dt * .8); heli.position.y += (ty - heli.position.y) * Math.min(1, dt * .5); heli.rotation.y = Math.atan2(tp.x - heli.position.x, tp.z - heli.position.z); heli.userData.rot.rotation.y += dt * 25; heli.userData.sl.target.position.set(tp.x - heli.position.x, -heli.position.y, tp.z - heli.position.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), -heli.rotation.y); if (heli.position.y > 85) heli.visible = false; }
   if (ME.role === 'hirsiz' && wanted > 0) { const close = heliOn || cops.some(c => Math.hypot(c.x - pl.position.x, c.z - pl.position.z) < 45); wantT = close ? 0 : wantT + dt; if (wantT > 25) { wanted = Math.max(0, wanted - 1); wantT = 0; toast(wanted ? 'Polisler izini kaybediyor…' : '✔ İzini kaybettirdin'); } }
-  sendT -= dt; if (sendT <= 0) { sendT = 1 / 12; const p = car ? car.m.position : pl.position; send({ t: 'p', id: room.id, n: P.name, c: P.color, ro: ME.role, x: +p.x.toFixed(2), y: 0, z: +p.z.toFixed(2), r: +(car ? car.m.rotation.y : pl.rotation.y).toFixed(2), a: 0, car: !!car }); if (ME.role === 'hirsiz') { const h = { t: 'heat', id: room.id, x: p.x, z: p.z, w: wanted }; if (room.isHost) heat[room.id] = { ...h, t: performance.now() }; else send(h); } }
+  sendT -= dt; if (sendT <= 0) { sendT = 1 / 12; const p = car ? car.m.position : pl.position; send({ t: 'p', id: room.id, n: P.name, c: P.color, ro: ME.role, b: bag, x: +p.x.toFixed(2), y: 0, z: +p.z.toFixed(2), r: +(car ? car.m.rotation.y : pl.rotation.y).toFixed(2), a: 0, car: !!car }); if (ME.role === 'hirsiz') { const h = { t: 'heat', id: room.id, x: p.x, z: p.z, w: wanted }; if (room.isHost) heat[room.id] = { ...h, t: performance.now() }; else send(h); } }
   if (room.isHost) { simCops(dt); hostT -= dt; if (hostT <= 0) { hostT = .15; send({ t: 'cops', c: cops.map(c => ({ id: c.id, x: +c.x.toFixed(1), z: +c.z.toFixed(1), yaw: +c.yaw.toFixed(2), stun: c.stun })) }); } }
   syncCops(); remotes.tick(dt);
   sun.position.set(pl.position.x + 30, 60, pl.position.z + 20); sun.target.position.copy(pl.position);
@@ -273,3 +277,18 @@ function loop() {
 setTimeout(() => $('flash').classList.remove('on'), 300);
 loop();
 window.DBG = { ME, pl, get bag() { return bag; }, set bag(v) { bag = v; }, raise, get cops() { return cops; }, lootSpots, places };
+
+// ===================== %100 LİSTESİ =====================
+const soy = t => ((ME.soy || {})[t] || 0) > 0;
+setupKit({ game: 'robrun', ad: 'Hırsız Polis', P, pos: { top: '300px' }, amac: 'Hırsızsan dükkânları soy, parayı motele ya da şehir çıkışına taşı. Polissen hırsızları yakala.',
+  ipuclari: ['E basılı tut: soy. Evlerde alarm kutusu var, önce onu kapat.', 'Yıldızların çoksa polislerden uzak dur, 3 yıldızda helikopter gelir.', 'Parayı motele bırak ya da harita kenarındaki çıkışa koş (x1.5).', 'Kara pazardan alet al: maymuncuk, kırıcı, spor ayakkabı…', 'Dikkat: başka bir hırsız yanına gelip F ile çantanı kapabilir!'],
+  ctx: () => `rol ${ME.role} · çanta ${bag} · banka ${Math.round(ME.bank)} · yıldız ${wanted}`,
+  goals: [
+    { id: 'kafe', ad: 'Kafeyi soy', ok: () => soy('kafe') }, { id: 'market', ad: 'Marketi soy', ok: () => soy('market') }, { id: 'benzin', ad: 'Benzinliği soy', ok: () => soy('benzinlik') },
+    { id: 'ev', ad: 'Bir villayı soy', ok: () => soy('villa') }, { id: 'kuyum', ad: 'Kuyumcuyu soy', ok: () => soy('kuyumcu') }, { id: 'banka', ad: 'BANKAYI soy', ok: () => soy('banka') },
+    { id: 'b1k', ad: 'Bankada $1.000 biriktir', ok: () => ME.bank >= 1000 }, { id: 'b10k', ad: 'Bankada $10.000 biriktir', ok: () => ME.bank >= 10000 }, { id: 'b50k', ad: 'Bankada $50.000 biriktir', ok: () => ME.bank >= 50000 },
+    { id: 'y5', ad: '5 yıldızla aranan ol', ok: () => wanted >= 5 }, { id: 'kilik', ad: 'İzini kaybettir', ok: () => ME.role === 'hirsiz' && wanted === 0 && (ME.soy && Object.keys(ME.soy).length > 0) && ME.bank > 0 },
+    { id: 'gad1', ad: 'Kara pazardan alet al', ok: () => Object.keys(ME.gad).length >= 1 }, { id: 'gadAll', ad: 'Bütün aletleri al', ok: () => GADGETS.every(g => ME.gad[g.id]) },
+    { id: 'hapis', ad: 'Yakalan (olur böyle şeyler)', ok: () => (ME.yakalandi || 0) > 0 }, { id: 'polis', ad: 'Polis olarak oyna', ok: () => ME.role === 'polis' },
+    { id: 'lv5', ad: 'Seviye 5', ok: () => lvl() >= 5 }, { id: 'kap', ad: 'Arkadaşının çantasını kap', ok: () => (ME.kapti || 0) > 0 },
+  ] });

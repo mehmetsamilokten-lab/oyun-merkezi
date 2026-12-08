@@ -1,4 +1,5 @@
 import { createRoom, params, qs } from '../../shared/net.js';
+import { setupKit } from '../../shared/kit.js';
 // ===================== İÇERİK =====================
 const DEBT = 10_000_000;
 const TICKETS = [
@@ -237,3 +238,15 @@ setTimeout(() => $('flash').classList.remove('on'), 300);
 if (!S.plates && !S.kazanc) { modal(`<h2>Batmışsın.</h2><p>Patrona <b>${fmt(DEBT)}</b> borcun var. Cebinde $20.<br><br>Önce tabak yıkayarak biraz para kazan, sonra kazı kazanla şansını dene. Patron arayınca telefonu aç!</p><p style="font-size:12px;opacity:.7">Bu bir oyun: gerçek hayatta kumar insanı batırır.</p><div class="btns"><button class="grn" id="mx">Tabak yıkamaya başla</button></div>`); $('mx').onclick = () => { closeM(); plateGame(); }; }
 setInterval(save, 5000);
 window.DBG = { S, buy, TICKETS, get tickets() { return tickets; }, resolve, newTicket };
+
+// ===================== %100 LİSTESİ =====================
+setupKit({ game: 'kazi', ad: 'Kazı Kazan', P, amac: 'Tabak yıkayıp para kazan, kazı kazan biletleri al, şansını zorla ve 10 milyon dolarlık borcu kapat.',
+  ipuclari: ['Tabağı yavaşça sil, hızlı silersen kırılır.', 'Bileti kazı: aynı sembollerden yeterince çıkarsa kazanırsın.', 'Patron arayınca ödeme yap, yoksa oyun biter.', '🎁 sembolü bedava bilet verir. Arkadaşına 🎁 ile para gönderebilirsin.'],
+  ctx: () => `para ${Math.round(S.para)} · borç ${Math.round(S.borc)} · tabak ${S.plates} · arama ${S.call}`,
+  goals: [
+    { id: 'tabak', ad: 'İlk tabağı yıka', ok: () => S.plates >= 1 }, { id: 'tabak50', ad: '50 tabak', ok: () => S.plates >= 50 },
+    ...TICKETS.map(T => ({ id: 'b_' + T.id, ad: `${T.ad} bileti kazı`, ok: () => (S.xp[T.id] || 0) > 0 })),
+    { id: 'robot', ad: 'Kazıyıcı robot al', ok: () => S.upg.robot > 0 }, { id: 'coin', ad: 'Daha iyi bozukluk', ok: () => S.upg.coin >= 2 }, { id: 'sans', ad: 'Şans yükselt', ok: () => S.upg.sans >= 3 },
+    { id: 'k1k', ad: '$1.000 kazan', ok: () => S.kazanc >= 1e3 }, { id: 'k100k', ad: '$100.000 kazan', ok: () => S.kazanc >= 1e5 }, { id: 'k1m', ad: '$1.000.000 kazan', ok: () => S.kazanc >= 1e6 },
+    { id: 'patron3', ad: 'Patronu 3 kez öde', ok: () => S.call >= 3 }, { id: 'borc', ad: 'BORCU KAPAT', ok: () => S.borc <= 0 },
+  ] });

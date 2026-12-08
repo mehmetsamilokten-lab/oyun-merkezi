@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Input } from '../../shared/input.js';
 import { makeAvatar } from '../../shared/avatar.js';
 import { createRoom, Remotes, params, qs } from '../../shared/net.js';
+import { setupKit } from '../../shared/kit.js';
 
 // ===================== DÜNYA VERİSİ =====================
 const ISL = [
@@ -132,9 +133,9 @@ function hostAct(m, from) {
   else if (m.a === 'cook' && it) { st.items = st.items.filter(i => i !== it); SH.cook = { t: 8 }; }
   else if (m.a === 'sell' && it) { st.gold += ITEMS[it.k].fiyat || 0; st.items = st.items.filter(i => i !== it); fx({ f: 'toast', s: `+${ITEMS[it.k].fiyat} altın` }); if (it.k === 'dev') { st.won = true; fx({ f: 'win' }); } }
   else if (m.a === 'ctl') { if (m.k === 'motor') SH.motor = !SH.motor; if (m.k === 'anchor') SH.anchor = !SH.anchor; if (m.k === 'steer') SH.steer = m.v; if (m.k === 'thr') SH.throttle = Math.max(-.3, Math.min(1, m.v)); }
-  else if (m.a === 'repair') SH.holes = SH.holes.filter(h => h.id !== m.hid);
+  else if (m.a === 'repair') { SH.holes = SH.holes.filter(h => h.id !== m.hid); st.tamir = (st.tamir || 0) + 1; }
   else if (m.a === 'fire') fireCannon();
-  else if (m.a === 'hit') { const e = st.eg.find(e => e.id === m.id); if (e) { e.hp--; e.kx = m.kx; e.kz = m.kz; if (e.hp <= 0) st.eg = st.eg.filter(x => x !== e); } }
+  else if (m.a === 'hit') { const e = st.eg.find(e => e.id === m.id); if (e) { e.hp--; e.kx = m.kx; e.kz = m.kz; if (e.hp <= 0) { st.eg = st.eg.filter(x => x !== e); st.kovdu = (st.kovdu || 0) + 1; } } }
   else if (m.a === 'buy') { const u = UPG.find(u => u.id === m.k); if (u && !st.upg[u.id] && st.gold >= u.f) { st.gold -= u.f; st.upg[u.id] = 1; fx({ f: 'toast', s: u.ad + ' alındı!' }); } }
 }
 function fx(m) { const msg = { t: 'fx', ...m }; onFx(msg); send(msg); }
@@ -183,7 +184,7 @@ function simHost(dt) {
     g.cd -= dt; if (d < 1.4 && g.cd <= 0) { g.cd = 1.2; fx({ f: 'hurt', d: 12, to: t.id }); }
   }
   st.eg = st.eg.filter(g => g.hp > 0);
-  st.enemies = st.enemies.filter(e => e.hp > 0);
+  st.batik = (st.batik || 0) + st.enemies.filter(e => e.hp <= 0).length; st.enemies = st.enemies.filter(e => e.hp > 0);
 }
 function addHole() { SH.holes.push({ id: nid(), x: (Math.random() - .5) * (HW * 1.6), z: (Math.random() - .5) * (HL * 1.6) }); }
 function fireCannon() { const side = new THREE.Vector3(Math.cos(SH.yaw), 0, -Math.sin(SH.yaw)); const p = new THREE.Vector3(SH.x, 0, SH.z).add(new THREE.Vector3(Math.sin(SH.yaw), 0, Math.cos(SH.yaw)).multiplyScalar(ST.cannon[1])); let hit = null; for (const e of st.enemies) { const to = new THREE.Vector3(e.x - p.x, 0, e.z - p.z), along = to.dot(side), perp = to.clone().sub(side.clone().multiplyScalar(along)).length(); if (along > 0 && along < 70 && perp < 6) hit = e; } fx({ f: 'shot' }); if (hit) { hit.hp -= st.upg.top ? 2 : 1; fx({ f: 'toast', s: hit.hp <= 0 ? '💥 Korsan gemisi battı! Ganimet suda yüzüyor.' : '💥 İsabet!' }); if (hit.hp <= 0) { st.items.push({ id: nid(), k: 'sandik', x: hit.x, z: hit.z, mode: 'water' }, { id: nid(), k: 'altin', x: hit.x + 2, z: hit.z, mode: 'water' }); } } else fx({ f: 'splash', x: p.x + side.x * 40, z: p.z + side.z * 40 }); }
@@ -364,3 +365,25 @@ function loop() {
 setTimeout(() => $('flash').classList.remove('on'), 300);
 loop();
 window.DBG = { storm: () => { stormT = 0; },  SH, st, me, act, get room() { return room; } };
+
+// ===================== %100 LİSTESİ =====================
+const nearIsl = t => ISL.some(s => (t ? s.tip === t : true) && Math.hypot(SH.x - s.x, SH.z - s.z) < s.r + 25);
+setupKit({ game: 'cuceler', ad: 'Korsan Cüceler', P, amac: 'Gemiyi birlikte yönetin, adaları gezin, korsanları batırın ve Hazine Adası’ndaki dev hazineyi alın.',
+  ipuclari: ['Dümen, motor ve çapa ayrı yerlerde: biri sürerken biri motoru, biri delikleri idare etsin.', 'Sandıktan tahta al, deliğin üstünde E ile kapat.', 'Muzu ocakta pişir (motor çalışmalı), aç kalma.', 'M: harita. Tüccardan yükseltme al.'],
+  ctx: () => `altın ${st.gold} · delik ${SH.holes.length} · su %${Math.round(SH.water * 100)} · fırtına ${st.storm.toFixed(1)}`,
+  goals: [
+    { id: 'yelken', ad: 'Çapayı kaldır ve yola çık', ok: () => !SH.anchor && Math.abs(SH.sp) > 2 },
+    { id: 'tamir', ad: 'İlk deliği tamir et', ok: () => (st.tamir || 0) > 0 },
+    { id: 'ada1', ad: 'Bir adaya ulaş', ok: () => ISL.filter(s => s.tip !== 'hazine').some(s => Math.hypot(SH.x - s.x, SH.z - s.z) < s.r + 25 && Math.hypot(s.x, s.z) > 60) },
+    { id: 'altin100', ad: '100 altın kazan', ok: () => st.gold >= 100 },
+    { id: 'altin1k', ad: '1000 altın kazan', ok: () => st.gold >= 1000 },
+    { id: 'upg1', ad: 'İlk yükseltmeyi al', ok: () => Object.keys(st.upg).length >= 1 },
+    { id: 'upgAll', ad: 'Bütün yükseltmeleri al', ok: () => UPG.every(u => st.upg[u.id]) },
+    { id: 'kovdu', ad: 'Gemiye çıkan korsanı kov', ok: () => (st.kovdu || 0) >= 1 },
+    { id: 'batir1', ad: 'Bir korsan gemisi batır', ok: () => (st.batik || 0) >= 1 },
+    { id: 'batir5', ad: '5 korsan gemisi batır', ok: () => (st.batik || 0) >= 5 },
+    { id: 'firtina', ad: 'Fırtınaya yakalan', ok: () => st.storm > .8 },
+    { id: 'pusula', ad: 'Altın Pusulayı al', ok: () => !!st.upg.pusula },
+    { id: 'hazine', ad: 'Hazine Adası’na ulaş', ok: () => nearIsl('hazine') },
+    { id: 'kazan', ad: 'Dev hazineyi al', ok: () => !!st.won },
+  ] });

@@ -6,6 +6,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Input } from '../../shared/input.js';
 import { makeAvatar } from '../../shared/avatar.js';
 import { createRoom, Remotes, params, qs } from '../../shared/net.js';
+import { setupKit } from '../../shared/kit.js';
 
 // ===================== DENGE =====================
 const PER_M3 = 1000, PRICE = .02;           // 1 m³ = 1000 saman, saman başı $
@@ -368,3 +369,19 @@ function loop() {
 setTimeout(() => $('flash').classList.remove('on'), 300);
 loop();
 window.DBG = { st, ME, pl, act, get blds() { return blds; }, get items() { return items; }, dig, NEEDLES, curVol: () => curVol };
+
+// ===================== %100 LİSTESİ =====================
+const hasB = (t, n = 1) => blds.filter(b => b.tip === t).length >= n;
+setupKit({ game: 'igne', ad: 'Samanlıkta İğne', P, amac: 'Dev samanlığı kazıp samanı satın, makinelerle işleyin ve içinde saklı 6 iğneyi bulun.',
+  ipuclari: ['Sol tık basılı: kaz. Taşıyabildiğin kadar saman alırsın, satış kutusuna götür.', 'Dükkândan daha iyi alet ve taşıma kabı al.', 'B: inşa. Jeneratör, kol, bant ve makinelerle samanı otomatik işle.', 'Kürekle dedektör bip sesi verir: hızlandıkça iğneye yaklaşıyorsun.'],
+  ctx: () => `$${Math.round(st.para)} · iğne ${st.needles.length}/6 · sipariş ${st.order} · alet ${ME.tool}`,
+  goals: [
+    { id: 'ilk', ad: 'İlk samanı sat', ok: () => st.kazanc > 0 }, { id: 'kurek', ad: 'Kürek al', ok: () => ME.tools.includes('kurek') }, { id: 'dirgen', ad: 'Altın dirgen', ok: () => ME.tools.includes('dirgen') },
+    { id: 'kova', ad: 'Kova ile taşı', ok: () => ME.carryLv >= 2 }, { id: 'sepet', ad: 'Saman sepeti', ok: () => ME.carryLv >= 5 },
+    { id: 'jen', ad: 'Jeneratör kur', ok: () => hasB('jen') }, { id: 'kol', ad: 'Kazıcı kol kur', ok: () => hasB('kol') || hasB('kolb') }, { id: 'bant', ad: 'Bantla otomatik sat', ok: () => hasB('bant') },
+    { id: 'balya', ad: 'Balya makinesi', ok: () => hasB('balya') }, { id: 'kagit', ad: 'Kağıt rulo makinesi', ok: () => hasB('kagit') }, { id: 'drone', ad: 'Kazı dronu', ok: () => hasB('drone') },
+    { id: 'n1', ad: 'İlk iğneyi bul', ok: () => st.needles.length >= 1 }, { id: 'n3', ad: '3 iğne', ok: () => st.needles.length >= 3 }, { id: 'n6', ad: 'BÜTÜN İĞNELER', ok: () => st.needles.length >= 6 },
+    { id: 'esya5', ad: '5 gömülü eşya çıkar', ok: () => (st.found || []).length >= 5 }, { id: 'sandik', ad: 'Hazine sandığını bul', ok: () => (st.found || []).some(i => TREAS[i].k === 6) }, { id: 'esya30', ad: 'Bütün gömülü eşyalar', ok: () => (st.found || []).length >= TREAS.length },
+    { id: 'sip1', ad: 'İlk kamyon siparişi', ok: () => st.order >= 1 }, { id: 'sipAll', ad: 'Bütün siparişler', ok: () => st.order >= ORDERS.length },
+    { id: 'bitti', ad: 'Samanlık bitti', ok: () => !!st.bitti },
+  ] });

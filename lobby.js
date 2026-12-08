@@ -8,6 +8,7 @@ import { GAMES } from './games.js';
 import { Input, TPController } from './shared/input.js';
 import { makeAvatar } from './shared/avatar.js';
 import { createRoom, Remotes, params, saveProfile, qs } from './shared/net.js';
+import { goalPct } from './shared/kit.js';
 
 // ---------- Ölçüler ----------
 const R = 22, H = 16, CW = 16, Z0 = -Math.sqrt(R * R - (CW / 2) ** 2);
@@ -275,7 +276,7 @@ GAMES.forEach((G, i) => {
   const gl = new THREE.Mesh(new THREE.TubeGeometry(archPts(DW + 1.5, DH + 0.75), 120, 0.08, 8), glowMat(G.hazir ? G.renk[0] : '#d8c29a')); gl.position.z = 0.4; g.add(gl);
   for (const sx of [-1, 1]) { mesh(new THREE.CylinderGeometry(0.35, 0.45, 1.2, 12), goldMat, sx * (DW / 2 + 1.1), 0.6, 0.7, g); mesh(new THREE.SphereGeometry(0.28, 16, 12), glowMat(G.hazir ? G.renk[0] : '#e8dcc4'), sx * (DW / 2 + 1.1), 1.45, 0.7, g); }
   const step = mesh(new THREE.CylinderGeometry(DW / 2 + 0.8, DW / 2 + 1, 0.18, 48, 1, false, -Math.PI / 2, Math.PI), new THREE.MeshStandardMaterial({ color: 0xfbf6ec, metalness: 0, roughness: .3 }), 0, 0.09, 0.3, g);
-  const sign = textPlane([[G.ad.toUpperCase(), 0.34, '#5a3f12', 0.38], [G.hazir ? G.alt : 'YAKINDA', 0.22, G.hazir ? G.renk[1] : '#a09080', 0.76]], 7, 1.9, { bg: 'rgba(255,250,240,.96)', border: G.hazir ? G.renk[1] : '#c8a25a', glow: 0 });
+  const pc = goalPct(G.id), sign = textPlane([[G.ad.toUpperCase(), 0.34, '#5a3f12', 0.38], [G.hazir ? G.alt + (pc !== null ? `  ·  🏆 %${pc}` : '') : 'YAKINDA', 0.22, G.hazir ? G.renk[1] : '#a09080', 0.76]], 7, 1.9, { bg: 'rgba(255,250,240,.96)', border: G.hazir ? G.renk[1] : '#c8a25a', glow: 0 });
   sign.position.set(0, DH + 2.0, 0.5); g.add(sign);
   if (!G.hazir) { const yk = textPlane([['YAKINDA', 0.5, '#6b5230', 0.5]], 4, 1, { glow: 0 }); yk.position.set(0, DH * 0.45, 0.3); g.add(yk); }
   else { const l = new THREE.PointLight(cA, 8, 12, 1.8); l.position.set(0, 4, 2.5); g.add(l); }

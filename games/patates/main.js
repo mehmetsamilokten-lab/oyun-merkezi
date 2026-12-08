@@ -4,6 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createRoom, params, qs } from '../../shared/net.js';
+import { setupKit } from '../../shared/kit.js';
 
 // ===================== DENGE =====================
 const PILE = 600;                    // ekipçe soyulacak patates
@@ -175,7 +176,7 @@ function peelAt(uv, r) {
   if (cx + rx > SKIN) { sx.fillStyle = fleshPat; sx.beginPath(); sx.ellipse(cx - SKIN, cy, rx, ry, 0, 0, 7); sx.fill(); }
   const gi = uv.x * GW, gj = (1 - uv.y) * GH, gr = ru * GW, gq = rv * GH;
   for (let j = Math.floor(gj - gq); j <= Math.ceil(gj + gq); j++) { if (j < 0 || j >= GH) continue; for (let ii = Math.floor(gi - gr); ii <= Math.ceil(gi + gr); ii++) { const i = (ii + GW) % GW, d = ((ii + .5 - gi) / gr) ** 2 + ((j + .5 - gj) / gq) ** 2; if (d > 1) continue; const k = j * GW + i; if (grid[k] >= 1) over++; else { grid[k] = 1; fresh++; } } }
-  (pot.eyes || []).forEach((e, n) => { if (e.hp <= 0 || !wasPeeled[n]) return; let du = Math.abs(e.i + .5 - gi); du = Math.min(du, GW - du); if ((du / gr) ** 2 + ((e.j + .5 - gj) / gq) ** 2 <= 1.3) { e.hp--; if (!e.hp) { beep(900, .04); toast('👁 Göz oyuldu'); } } });
+  (pot.eyes || []).forEach((e, n) => { if (e.hp <= 0 || !wasPeeled[n]) return; let du = Math.abs(e.i + .5 - gi); du = Math.min(du, GW - du); if ((du / gr) ** 2 + ((e.j + .5 - gj) / gq) ** 2 <= 1.3) { e.hp--; if (!e.hp) { beep(900, .04); toast('👁 Göz oyuldu'); ME.gozler = (ME.gozler || 0) + 1; } } });
   drawEyes(); recalc(); return { over, fresh };
 }
 
@@ -257,7 +258,7 @@ let streak = 0, lastFinish = 0;
 function trash() {
   if (!potato || pot.done || pot.grow < 1) return;
   pot.done = true; const p = potato; potato = null; scene.remove(p);
-  if (pot.rot) { act({ a: 'pot', v: .4, n: P.name }); toast('🗑 Çürük patates ayıklandı (+0.40 ₽)'); beep(400, .08); }
+  if (pot.rot) { act({ a: 'pot', v: .4, n: P.name }); toast('🗑 Çürük patates ayıklandı (+0.40 ₽)'); ME.curuk = (ME.curuk || 0) + 1; beep(400, .08); }
   else toast('🗑 Sağlam bir patatesi çöpe attın… Pavel bunu görmesin.');
   setTimeout(newPotato, 400);
 }
@@ -383,3 +384,17 @@ setTimeout(() => $('flash').classList.remove('on'), 300);
 if (!localStorage.getItem('patates-ilk')) { localStorage.setItem('patates-ilk', 1); }
 loop();
 window.DBG = { st, ME, finish, get pot() { return pot; }, peelAt, recalc, act };
+
+// ===================== %100 LİSTESİ =====================
+setupKit({ game: 'patates', ad: 'Patates Lütfen', P, pos: { right: 'auto', left: '14px', top: '84px' }, amac: 'Yığındaki patatesleri birlikte soyun. Para kazanın, daha iyi bıçak ve makineler alın, mektupları okuyup kendi sonunuzu seçin.',
+  ipuclari: ['Patatesin üstünde sürükle: soy. Boşlukta sürükle ya da A/D: çevir.', 'Koyu gözleri, soyulmuş yerin üstünden bir kez daha geçerek oy.', 'Çürük patatesi soyma, 🗑 ile at.', 'Elini kesersen kanı üstüne tıklayıp sil.'],
+  ctx: () => `₽${st.para.toFixed(1)} · kalan ${st.kalan} · rütbe ${ME.lvl} · bıçak ${ME.knife}`,
+  goals: [
+    { id: 'ilk', ad: 'İlk patatesi soy', ok: () => ME.peeled >= 1 }, { id: 'p50', ad: '50 patates soy', ok: () => ME.peeled >= 50 }, { id: 'p200', ad: '200 patates soy', ok: () => ME.peeled >= 200 },
+    { id: 'goz', ad: '10 göz oy', ok: () => (ME.gozler || 0) >= 10 }, { id: 'curuk', ad: '5 çürük patates ayıkla', ok: () => (ME.curuk || 0) >= 5 },
+    { id: 'bicak', ad: 'Yeni bıçak al', ok: () => ME.knives.length >= 2 }, { id: 'soyacak', ad: 'Soyacağa geç', ok: () => ME.knives.some(k => k.startsWith('soyacak')) },
+    { id: 'makine', ad: 'İlk makine çalışıyor', ok: () => st.makine >= 1 }, { id: 'makine3', ad: '3 makine', ok: () => st.makine >= 3 },
+    { id: 'r5', ad: 'Rütbe 5', ok: () => ME.lvl >= 5 }, { id: 'r10', ad: 'Rütbe 10', ok: () => ME.lvl >= 10 }, { id: 'yetenek', ad: 'Bir yetenek aç', ok: () => Object.keys(ME.skills).length >= 1 },
+    { id: 'mektup', ad: 'İlk mektubu oku', ok: () => ME.mail.length >= 1 }, { id: 'mektuplar', ad: 'Bütün mektuplar geldi', ok: () => ME.story >= STORY.length },
+    { id: 'yarim', ad: 'Yığının yarısı bitti', ok: () => st.kalan <= PILE / 2 }, { id: 'son', ad: 'Bir son gör', ok: () => !!ME.ending },
+  ] });

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Input } from '../../shared/input.js';
 import { makeAvatar } from '../../shared/avatar.js';
 import { createRoom, Remotes, params, qs } from '../../shared/net.js';
-import { toast, hint, tone, chime } from '../../shared/kit.js';
+import { toast, hint, tone, chime, setupKit } from '../../shared/kit.js';
 
 // ===================== İÇERİK =====================
 const FISH = [
@@ -16,13 +16,14 @@ const FISH = [
   { id: 'altin', ad: 'Altın Balık', ic: '✨', kg: [2, 6], fiyat: 400, nadir: 0, gizli: 6, zor: 2.2 },
   { id: 'ay', ad: 'Ay Balığı', ic: '🌙', kg: [40, 120], fiyat: 40, nadir: 0, gizli: 3, zor: 2.5 },
 ];
-const BOSSES = [{ id: 'ton', ad: 'DEV TON BALIĞI', hp: 40, ic: '🐋', kg: 420, fiyat: 20 }, { id: 'kalamar', ad: 'KRAL KALAMAR', hp: 90, ic: '🦑', kg: 900, fiyat: 25 }];
+const BOSSES = [{ id: 'ton', ad: 'DEV TON BALIĞI', hp: 40, ic: '🐋', kg: 420, fiyat: 20 }, { id: 'kalamar', ad: 'KRAL KALAMAR', hp: 90, ic: '🦑', kg: 900, fiyat: 25 }, { id: 'balina', ad: 'DEV MUTANT BALİNA', hp: 260, ic: '🐳', kg: 4200, fiyat: 30, efsane: true }];
 const SHOP = [
   { id: 'karbon', ad: 'Karbon Olta', acik: 'Balık daha çabuk vurur, makara kolay', f: 600, tip: 'olta', lv: 1 },
   { id: 'pro', ad: 'Profesyonel Olta', acik: 'Büyük balıklar, kolay makara', f: 3000, tip: 'olta', lv: 2 },
   { id: 'efsane', ad: 'Efsane Olta', acik: 'Her şeyi tutar', f: 15000, tip: 'olta', lv: 3 },
   { id: 'karides', ad: 'Karides Yemi (10)', acik: 'Nadir balık şansı x2', f: 200, tip: 'yem', n: 10 },
   { id: 'patron', ad: 'Patron Yemi', acik: 'İskeleden atınca boss çağırır!', f: 2500, tip: 'patron' },
+  { id: 'efsane', ad: 'Efsane Yem', acik: 'Gizli adada keşfedilir. İskeleden atınca DEV MUTANT BALİNA gelir (final!)', f: 8000, tip: 'efsane' },
   { id: 'zipkin', ad: 'Zıpkın Tüfeği', acik: 'Uçan balık, martı ve boss avlar', f: 1500, tip: 'zipkin' },
   { id: 'dinamit', ad: 'Dinamit (3)', acik: 'Suya at: balıklar havaya uçar, bossa büyük hasar', f: 900, tip: 'dinamit', n: 3 },
   { id: 'buzluk', ad: 'Büyük Buzluk', acik: 'Envanter 6 → 10 balık', f: 1200, tip: 'buzluk' },
@@ -96,12 +97,12 @@ function hostAct(m, from) {
   if (m.a === 'earn') { st.para += m.v; st.kazanc += m.v; }
   else if (m.a === 'spend') { if (st.para >= m.v) { st.para -= m.v; send({ t: 'ok', to: from, k: m.k }); if (!room || from === room.id) okBuy(m.k); } else fx({ f: 'toast', s: 'Para yetmiyor', to: from }); }
   else if (m.a === 'boss' && !st.boss) { const b = BOSSES[m.i]; st.boss = { ...b, hpMax: b.hp, x: 0, z: 90, t: 0 }; fx({ f: 'toast', s: `⚠ ${b.ad} geliyor! Zıpkın ve dinamit hazırla!` }); }
-  else if (m.a === 'hitboss' && st.boss) { st.boss.hp -= m.d; if (st.boss.hp <= 0) { const b = st.boss; st.boss = null; fx({ f: 'bossdown', b, to: m.by }); fx({ f: 'toast', s: `🏆 ${b.ad} yenildi! Ganimet ${m.byn}'da.` }); } }
-  else if (m.a === 'hitbird') { const b = st.birds.find(b => b.id === m.id); if (b) { st.birds = st.birds.filter(x => x !== b); fx({ f: 'toast', s: '🦅 Dev martı vuruldu! +300$' }); st.para += 300; } }
+  else if (m.a === 'hitboss' && st.boss) { st.boss.hp -= m.d; if (st.boss.hp <= 0) { const b = st.boss; st.boss = null; st.yenik = st.yenik || {}; st.yenik[b.id] = 1; if (b.efsane) fx({ f: 'final', by: m.byn }); fx({ f: 'bossdown', b, to: m.by }); fx({ f: 'toast', s: `🏆 ${b.ad} yenildi! Ganimet ${m.byn}'da.` }); } }
+  else if (m.a === 'hitbird') { const b = st.birds.find(b => b.id === m.id); if (b) { st.marti = (st.marti || 0) + 1; st.birds = st.birds.filter(x => x !== b); fx({ f: 'toast', s: '🦅 Dev martı vuruldu! +300$' }); st.para += 300; } }
   else if (m.a === 'hitfly') { const f = st.flyers.find(f => f.id === m.id); if (f) { st.flyers = st.flyers.filter(x => x !== f); fx({ f: 'gotfly', to: m.by }); } }
 }
 function fx(m) { const msg = { t: 'fx', ...m }; onFx(msg); send(msg); }
-function onFx(m) { if (m.to && room && m.to !== room.id) return; if (m.f === 'toast') toast(m.s); if (m.f === 'bossdown') giveFish({ id: m.b.id, ad: m.b.ad, ic: m.b.ic, kg: m.b.kg, fiyat: m.b.fiyat, boss: true }); if (m.f === 'gotfly') giveFish(makeFish(FISH[3 + (Math.random() * 2 | 0)])); if (m.f === 'steal' && ME.inv.length) { const i = ME.inv.findIndex(f => f); if (i >= 0) { toast(`🦅 Martı ${ME.inv[i].ad}'ını çaldı!`); ME.inv.splice(i, 1); invUI(); } } }
+function onFx(m) { if (m.to && room && m.to !== room.id) return; if (m.f === 'toast') toast(m.s); if (m.f === 'final') finalScreen(m.by); if (m.f === 'wave' && pl.p.z > 30) { pl.p.z = Math.max(30, pl.p.z - 6); pl.vy = 4; toast('🌊 Balina dev bir dalga yolladı!'); tone(90, .6, 'sawtooth', .2); } if (m.f === 'bossdown') giveFish({ id: m.b.id, ad: m.b.ad, ic: m.b.ic, kg: m.b.kg, fiyat: m.b.fiyat, boss: true }); if (m.f === 'gotfly') giveFish(makeFish(FISH[3 + (Math.random() * 2 | 0)])); if (m.f === 'steal' && ME.inv.length) { const i = ME.inv.findIndex(f => f); if (i >= 0) { toast(`🦅 Martı ${ME.inv[i].ad}'ını çaldı!`); ME.inv.splice(i, 1); invUI(); } } }
 const remotes = new Remotes(scene, m => makeAvatar(m.c, m.n));
 room = createRoom('balik-' + P.room, {
   onReady: h => { if (h) { try { Object.assign(st, JSON.parse(localStorage.getItem('balik-oda-' + P.room) || '{}'), { boss: null, birds: [], flyers: [] }); } catch {} } toast(h ? 'İskeleye git, oltanı at!' : 'Balıkçı ekibine katıldın'); },
@@ -118,7 +119,7 @@ room = createRoom('balik-' + P.room, {
 // ===================== BALIK =====================
 function makeFish(F) { const kg = +(F.kg[0] + (F.kg[1] - F.kg[0]) * Math.random() ** 2 * (1 + ME.olta * .15)).toFixed(2); return { id: F.id, ad: F.ad, ic: F.ic, kg, fiyat: F.fiyat }; }
 const fishValue = f => f.kg * f.fiyat * (f.pisti === 'ok' ? 1.6 : f.pisti === 'yanik' ? .3 : 1) * (f.t360 ? 1.5 : 1);
-function giveFish(f) { if (ME.inv.length >= invCap()) return toast('Buzluk dolu! Önce sat.'), false; ME.inv.push(f); ME.sel = ME.inv.length - 1 + 3; invUI(); saveMe(); return true; }
+function giveFish(f) { if (ME.inv.length >= invCap()) return toast('Buzluk dolu! Önce sat.'), false; ME.tur = ME.tur || {}; ME.tur[f.id] = 1; ME.enb = Math.max(ME.enb || 0, f.kg); ME.inv.push(f); ME.sel = ME.inv.length - 1 + 3; invUI(); saveMe(); return true; }
 function pickFish(gizli) { const pool = FISH.filter(f => gizli ? f.gizli || f.nadir < 10 : !f.gizli); const w = f => (gizli ? (f.gizli || 1) : f.nadir) * (f.nadir < 6 ? (ME.yem > 0 ? 2 : 1) * (1 + ME.olta * .4) : 1); let r = Math.random() * pool.reduce((s, f) => s + w(f), 0); for (const f of pool) { r -= w(f); if (r <= 0) return f; } return pool[0]; }
 
 // ===================== OLTA =====================
@@ -153,7 +154,7 @@ function fishTick(dt) {
 function resetFish() { fishing.st = 'idle'; fishing.charge = 0; bobber.position.y = -50; $('reel').style.display = 'none'; line.visible = false; }
 // 360 numarası
 let trickWin = null;
-function trickTick(dt) { if (!trickWin) return; trickWin.t -= dt; let d = pl.yaw - trickWin.last; trickWin.acc += Math.abs(d); trickWin.last = pl.yaw; if (trickWin.acc >= Math.PI * 2 - .2) { const f = ME.inv[ME.inv.length - 1]; if (f) f.t360 = true; const e = $('trick'); e.style.opacity = 1; setTimeout(() => e.style.opacity = 0, 900); tone(1200, .3, 'triangle', .15); toast('🌀 360! Balığın değeri x1.5'); trickWin = null; invUI(); saveMe(); } else if (trickWin.t <= 0) trickWin = null; }
+function trickTick(dt) { if (!trickWin) return; trickWin.t -= dt; let d = pl.yaw - trickWin.last; trickWin.acc += Math.abs(d); trickWin.last = pl.yaw; if (trickWin.acc >= Math.PI * 2 - .2) { const f = ME.inv[ME.inv.length - 1]; if (f) f.t360 = true; ME.t360 = (ME.t360 || 0) + 1; const e = $('trick'); e.style.opacity = 1; setTimeout(() => e.style.opacity = 0, 900); tone(1200, .3, 'triangle', .15); toast('🌀 360! Balığın değeri x1.5'); trickWin = null; invUI(); saveMe(); } else if (trickWin.t <= 0) trickWin = null; }
 
 // ===================== ZIPKIN + DİNAMİT =====================
 const shots = [];
@@ -187,7 +188,7 @@ function simHost(dt) {
   for (const f of st.flyers) { f.t += dt; f.vy -= 6 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; } st.flyers = st.flyers.filter(f => f.y > -1);
   birdT -= dt; if (birdT <= 0) { birdT = 120 + Math.random() * 60; st.birds.push({ id: 'b' + nid++, x: -60, y: 18, z: 40, t: 0 }); fx({ f: 'toast', s: '🦅 DEV MARTI! Balıklarını çalacak, zıpkınla vur!' }); }
   for (const b of st.birds) { b.t += dt; b.x = Math.cos(b.t * .4) * 25; b.z = 40 + Math.sin(b.t * .4) * 20; b.y = 12 + Math.sin(b.t) * 3; if (b.t > 12 && !b.stole) { b.stole = true; const ids = [...remotes.map.keys(), room?.id]; fx({ f: 'steal', to: ids[Math.random() * ids.length | 0] }); } } st.birds = st.birds.filter(b => b.t < 25);
-  if (st.boss) { const b = st.boss; b.t += dt; b.x = Math.sin(b.t * .3) * 14; b.z = 82 + Math.cos(b.t * .3) * 8; }
+  if (st.boss) { const b = st.boss; b.t += dt; if (b.id === 'balina') { b.wv = (b.wv || 8) - dt; if (b.wv <= 0) { b.wv = 7 + Math.random() * 4; fx({ f: 'wave' }); } } b.x = Math.sin(b.t * .3) * 14; b.z = 82 + Math.cos(b.t * .3) * 8; }
 }
 
 // ===================== HAREKET + ETKİLEŞİM =====================
@@ -208,13 +209,14 @@ function interact(dt) {
   if (near('market')) { txt = ME.inv.length ? `E · Tüm balıkları sat ($${Math.round(ME.inv.reduce((s, f) => s + fishValue(f), 0))})` : 'Balık Pazarı'; if (input.took('key_KeyE') && ME.inv.length) { const v = Math.round(ME.inv.reduce((s, f) => s + fishValue(f), 0)); ME.inv = []; ME.sel = 0; act({ a: 'earn', v }); toast(`+$${v}`); chime(); invUI(); saveMe(); } }
   else if (near('shop')) { txt = 'E · Olta Dükkânı'; if (input.took('key_KeyE')) shop(); }
   else if (near('kumar', 5)) { txt = 'E · Şans Evi (rulet)'; if (input.took('key_KeyE')) roulette(); }
-  else if (near('grill', 3)) { txt = f && !f.pisti ? 'E · Balığı ızgaraya koy' : grilling.length ? 'E · Pişeni al' : 'Izgara'; if (input.took('key_KeyE')) { if (f && !f.pisti) { grilling.push({ f, t: 0 }); ME.inv.splice(fi, 1); ME.sel = 0; invUI(); } else if (grilling.length) { const g = grilling.shift(); g.f.pisti = g.t > 14 ? 'yanik' : g.t > 6 ? 'ok' : null; giveFish(g.f); toast(g.f.pisti === 'ok' ? '🔥 Tam kıvamında! (x1.6)' : g.f.pisti === 'yanik' ? 'Yandı… (x0.3)' : 'Çiğ kaldı'); } } }
+  else if (near('grill', 3)) { txt = f && !f.pisti ? 'E · Balığı ızgaraya koy' : grilling.length ? 'E · Pişeni al' : 'Izgara'; if (input.took('key_KeyE')) { if (f && !f.pisti) { grilling.push({ f, t: 0 }); ME.inv.splice(fi, 1); ME.sel = 0; invUI(); } else if (grilling.length) { const g = grilling.shift(); g.f.pisti = g.t > 14 ? 'yanik' : g.t > 6 ? 'ok' : null; if (g.f.pisti === 'ok') ME.pisti = (ME.pisti || 0) + 1; giveFish(g.f); toast(g.f.pisti === 'ok' ? '🔥 Tam kıvamında! (x1.6)' : g.f.pisti === 'yanik' ? 'Yandı… (x0.3)' : 'Çiğ kaldı'); } } }
   else if (near('kaptan', 3)) { txt = pl.gizli ? 'E · Ana adaya dön' : 'E · Kaptan: "Gizli adayı biliyorum… $5000"'; if (input.took('key_KeyE')) { if (pl.gizli) { pl.gizli = false; pl.p.set(4, 2, 62); } else captain(); } }
   else if (f && !txt) { txt = f.pisti === 'ok' ? 'F · Pişmiş balığı ye' : ''; }
   if (pl.gizli && Math.hypot(pl.p.x - (ISL[1].x - 10), pl.p.z - ISL[1].z) < 4) { txt = 'E · Kaptanın teknesiyle geri dön'; if (input.took('key_KeyE')) { pl.gizli = false; pl.p.set(4, 2, 62); } }
   if (input.took('key_KeyF') && f?.pisti === 'ok') { ME.tok = Math.min(100, ME.tok + 40); ME.inv.splice(fi, 1); ME.sel = 0; invUI(); toast('Ham ham! 🍽'); }
   // patron yemi: iskele ucunda
-  if (pl.p.z > 66 && Math.abs(pl.p.x) < 3 && ME.patron > 0 && !st.boss) { txt = 'E · Patron yemini suya at'; if (input.took('key_KeyE')) { ME.patron--; saveMe(); act({ a: 'boss', i: Math.random() < .6 ? 0 : 1 }); } }
+  if (pl.p.z > 66 && Math.abs(pl.p.x) < 3 && (ME.efsane || 0) > 0 && !st.boss) { txt = 'E · EFSANE YEMİ at (DEV MUTANT BALİNA!)'; if (input.took('key_KeyE')) { ME.efsane--; saveMe(); act({ a: 'boss', i: 2 }); } }
+  else if (pl.p.z > 66 && Math.abs(pl.p.x) < 3 && ME.patron > 0 && !st.boss) { txt = 'E · Patron yemini suya at'; if (input.took('key_KeyE')) { ME.patron--; saveMe(); act({ a: 'boss', i: Math.random() < .6 ? 0 : 1 }); } }
   for (const g of grilling) g.t += dt; coals.material.color.setHex(grilling.length ? 0xff3a0a : 0x552211);
   if (txt) hint(txt);
 }
@@ -225,13 +227,14 @@ function invUI() {
   rod.visible = ME.sel === 0; harp.visible = ME.sel === 1 && ME.zipkin; heldFish.clear(); const f = ME.inv[ME.sel - 3]; if (f) { const g = fishMesh(f); g.position.set(.25, -.45, -.9); g.scale.multiplyScalar(.45); g.rotation.y = 1.2; heldFish.add(g); }
 }
 function fishMesh(f) { const g = new THREE.Group(), s = Math.min(1.6, .25 + Math.cbrt(f.kg) * .18); const col = f.pisti === 'ok' ? 0x8a4a1a : f.pisti === 'yanik' ? 0x222222 : { gunes: 0xc8c8b8, kilic: 0x3a5a8a, kopek: 0x6a7a8a, altin: 0xffd34a, ay: 0xd8e0ff, ton: 0x2a3a6a, kalamar: 0xc83a6a }[f.id] || 0x8ab0c8; const b = add(new THREE.SphereGeometry(.3, 12, 8), new THREE.MeshStandardMaterial({ color: col, metalness: f.id === 'altin' ? .8 : .2, roughness: .4 }), 0, 0, 0, g); b.scale.set(.6, 1, 2.2); add(new THREE.ConeGeometry(.25, .4, 4).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: col }), 0, 0, -.75, g); g.scale.setScalar(s); g.traverse(o => o.castShadow = false); return g; }
-function okBuy(k) { const s = SHOP.find(s => s.id === k); if (!s) return; if (s.tip === 'olta') ME.olta = s.lv; if (s.tip === 'yem') ME.yem += s.n; if (s.tip === 'patron') ME.patron++; if (s.tip === 'zipkin') ME.zipkin = true; if (s.tip === 'dinamit') ME.dinamit += s.n; if (s.tip === 'buzluk') ME.buzluk = true; saveMe(); invUI(); toast(s.ad + ' alındı!'); if (!$('modal').classList.contains('hidden')) shop(); if (k === 'kaptan') { pl.gizli = true; pl.p.set(ISL[1].x - 10, 3, ISL[1].z); toast('Gizli Ada! Burada Altın Balık var…'); } }
-function shop() { modal(`<h2>🎣 Olta Dükkânı</h2><p>Takım kasası: <b>$${Math.round(st.para)}</b> · Olta sv.${ME.olta} · Karides ${ME.yem} · Patron yemi ${ME.patron}</p>${SHOP.map(s => `<div class="row"><span><b>${s.ad}</b><small>${s.acik}</small></span><button data-s="${s.id}" ${(s.tip === 'olta' && ME.olta >= s.lv) || (s.tip === 'zipkin' && ME.zipkin) || (s.tip === 'buzluk' && ME.buzluk) || st.para < s.f ? 'disabled' : ''}>$${s.f}</button></div>`).join('')}<button id="mx" style="width:100%;margin-top:10px">Kapat</button>`); $('mbody').querySelectorAll('[data-s]').forEach(b => b.onclick = () => act({ a: 'spend', v: SHOP.find(s => s.id === b.dataset.s).f, k: b.dataset.s })); $('mx').onclick = closeM; }
+function okBuy(k) { const s = SHOP.find(s => s.id === k); if (!s) return; if (s.tip === 'olta') ME.olta = s.lv; if (s.tip === 'yem') ME.yem += s.n; if (s.tip === 'patron') ME.patron++; if (s.tip === 'efsane') ME.efsane = (ME.efsane || 0) + 1; if (s.tip === 'zipkin') ME.zipkin = true; if (s.tip === 'dinamit') ME.dinamit += s.n; if (s.tip === 'buzluk') ME.buzluk = true; saveMe(); invUI(); toast(s.ad + ' alındı!'); if (!$('modal').classList.contains('hidden')) shop(); if (k === 'kaptan') { pl.gizli = true; ME.gizliGordu = true; saveMe(); pl.p.set(ISL[1].x - 10, 3, ISL[1].z); toast('Gizli Ada! Altın Balık burada… Kaptan fısıldıyor: Olta dükkânında artık EFSANE YEM var.'); } }
+function shop() { modal(`<h2>🎣 Olta Dükkânı</h2><p>Takım kasası: <b>$${Math.round(st.para)}</b> · Olta sv.${ME.olta} · Karides ${ME.yem} · Patron yemi ${ME.patron}</p>${SHOP.map(s => `<div class="row"><span><b>${s.ad}</b><small>${s.acik}</small></span><button data-s="${s.id}" ${(s.tip === 'olta' && ME.olta >= s.lv) || (s.tip === 'zipkin' && ME.zipkin) || (s.tip === 'buzluk' && ME.buzluk) || (s.tip === 'efsane' && !ME.gizliGordu) || st.para < s.f ? 'disabled' : ''}>$${s.f}</button></div>`).join('')}<button id="mx" style="width:100%;margin-top:10px">Kapat</button>`); $('mbody').querySelectorAll('[data-s]').forEach(b => b.onclick = () => act({ a: 'spend', v: SHOP.find(s => s.id === b.dataset.s).f, k: b.dataset.s })); $('mx').onclick = closeM; }
 function captain() { modal(`<h2>⚓ Kaptan</h2><p>"Benim teknemle seni öyle bir adaya götürürüm ki… Altın Balık orada yüzer. Bir de Ay Balığı. Bedeli $5000."</p><button id="go" ${st.para < 5000 ? 'disabled' : ''}>Götür beni ($5000)</button> <button id="mx">Sonra</button>`); $('go').onclick = () => { act({ a: 'spend', v: 5000, k: 'kaptan' }); closeM(); }; $('mx').onclick = closeM; }
+function finalScreen(by) { chime(); setTimeout(chime, 300); modal(`<h2>🏆 EN BÜYÜK BALIK!</h2><p><b>DEV MUTANT BALİNA</b> yakalandı! 4200 kg. Son vuruş: <b>${by}</b>.</p><p>Bu adanın efsanesi artık sizsiniz. Oynamaya devam edebilir, %100 listesini bitirebilirsiniz.</p><button id="mx">Devam</button>`); $('mx').onclick = closeM; }
 function roulette() {
   const bet = Math.min(Math.round(st.para), 500);
   modal(`<h2>🎰 Şans Evi</h2><p>Takım kasası: <b>$${Math.round(st.para)}</b> · Bahis: <input id="bet" type="number" value="${bet}" min="1" style="width:110px;display:inline;color:#111;background:#fff"></p><div class="roul"><button id="r" style="background:#c82a2a">KIRMIZI x2</button><button id="k" style="background:#111">SİYAH x2</button><button id="y" style="background:#2a8a3a">YEŞİL x14</button></div><p id="rres"></p><small>Bu bir oyun. Gerçek hayatta kumar insanı batırır.</small><br><button id="mx" style="margin-top:8px">Çık</button>`);
-  const play = c => { const b = Math.max(1, Math.floor(+$('bet').value || 0)); if (b > st.para) return $('rres').textContent = 'Kasada o kadar para yok'; const n = Math.random() * 37 | 0, col = n === 0 ? 'y' : n % 2 ? 'r' : 'k'; const win = col === c ? (c === 'y' ? b * 13 : b) : -b; act({ a: 'earn', v: win }); if (isHost()) {} $('rres').innerHTML = `Top <b>${n}</b> (${{ r: 'kırmızı', k: 'siyah', y: 'YEŞİL' }[col]}) · ${win > 0 ? '🎉 +$' + win : '💸 -$' + b}`; tone(win > 0 ? 880 : 200, .3); };
+  const play = c => { const b = Math.max(1, Math.floor(+$('bet').value || 0)); if (b > st.para) return $('rres').textContent = 'Kasada o kadar para yok'; const n = Math.random() * 37 | 0, col = n === 0 ? 'y' : n % 2 ? 'r' : 'k'; const win = col === c ? (c === 'y' ? b * 13 : b) : -b; if (win > 0 && c === 'y') ME.yesil = 1; act({ a: 'earn', v: win }); if (isHost()) {} $('rres').innerHTML = `Top <b>${n}</b> (${{ r: 'kırmızı', k: 'siyah', y: 'YEŞİL' }[col]}) · ${win > 0 ? '🎉 +$' + win : '💸 -$' + b}`; tone(win > 0 ? 880 : 200, .3); };
   $('r').onclick = () => play('r'); $('k').onclick = () => play('k'); $('y').onclick = () => play('y'); $('mx').onclick = closeM;
 }
 function modal(h) { $('mbody').innerHTML = h; $('modal').classList.remove('hidden'); input.blocked = true; document.exitPointerLock?.(); }
@@ -245,7 +248,7 @@ const bossM = new THREE.Group(); scene.add(bossM); const bossBody = add(new THRE
 const flyM = new Map(), birdM = new Map();
 function syncVis(dt) {
   bossM.visible = !!st.boss; $('boss').style.display = st.boss ? 'block' : 'none';
-  if (st.boss) { bossM.position.set(st.boss.x, Math.sin(performance.now() / 500) * 1.2 - .5, st.boss.z); bossM.rotation.y = performance.now() / 3000; bossBody.material.color.setHex(st.boss.id === 'kalamar' ? 0xc83a6a : 0x2a3a6a); $('bname').textContent = `${st.boss.ic} ${st.boss.ad}`; $('boss').querySelector('i').style.width = st.boss.hp / st.boss.hpMax * 100 + '%'; }
+  if (st.boss) { bossM.position.set(st.boss.x, Math.sin(performance.now() / 500) * 1.2 - .5, st.boss.z); bossM.rotation.y = performance.now() / 3000; bossBody.material.color.setHex(st.boss.id === 'kalamar' ? 0xc83a6a : st.boss.id === 'balina' ? 0x5a2a7a : 0x2a3a6a); bossM.scale.setScalar(st.boss.id === 'balina' ? 2.4 : 1); $('bname').textContent = `${st.boss.ic} ${st.boss.ad}`; $('boss').querySelector('i').style.width = st.boss.hp / st.boss.hpMax * 100 + '%'; }
   for (const [id, m] of flyM) if (!st.flyers.find(f => f.id === id)) { scene.remove(m); flyM.delete(id); }
   for (const f of st.flyers) { let m = flyM.get(f.id); if (!m) { m = fishMesh({ id: 'lufer', kg: 3 }); scene.add(m); flyM.set(f.id, m); } m.position.set(f.x, f.y, f.z); m.rotation.y = Math.atan2(f.vx, f.vz); }
   for (const [id, m] of birdM) if (!st.birds.find(b => b.id === id)) { scene.remove(m); birdM.delete(id); }
@@ -264,7 +267,7 @@ function loop() {
   input.took('mouse_click');
   ME.tok = Math.max(0, ME.tok - dt * .35); if (ME.tok <= 0 && Math.random() < dt * .2) toast('🍗 Açsın! Izgarada balık pişir, F ile ye.');
   shotsTick(dt);
-  if (isHost()) { simHost(dt); hostT -= dt; if (hostT <= 0) { hostT = .15; send({ t: 's', st }); } saveT -= dt; if (saveT <= 0) { saveT = 10; try { localStorage.setItem('balik-oda-' + P.room, JSON.stringify({ para: st.para, kazanc: st.kazanc })); } catch {} } }
+  if (isHost()) { simHost(dt); hostT -= dt; if (hostT <= 0) { hostT = .15; send({ t: 's', st }); } saveT -= dt; if (saveT <= 0) { saveT = 10; try { localStorage.setItem('balik-oda-' + P.room, JSON.stringify({ para: st.para, kazanc: st.kazanc, yenik: st.yenik, marti: st.marti })); } catch {} } }
   sendT -= dt; if (sendT <= 0 && room) { sendT = 1 / 12; send({ t: 'p', id: room.id, n: P.name, c: P.color, x: +pl.p.x.toFixed(2), y: +pl.p.y.toFixed(2), z: +pl.p.z.toFixed(2), r: +(pl.yaw + Math.PI).toFixed(2), a: 0 }); }
   remotes.tick(dt); syncVis(dt);
   sea.material.uniforms.t.value += dt; sea.position.x = Math.round(camera.position.x / 20) * 20; sea.position.z = Math.round(camera.position.z / 20) * 20;
@@ -275,3 +278,19 @@ setTimeout(() => $('flash').classList.remove('on'), 300);
 addEventListener('beforeunload', saveMe);
 loop();
 window.DBG = { st, ME, pl, giveFish, makeFish, FISH, get fishing() { return fishing; }, act };
+
+// ===================== %100 LİSTESİ =====================
+const tur = id => !!(ME.tur || {})[id], yen = id => !!(st.yenik || {})[id];
+setupKit({ game: 'balik', ad: 'Büyük Balık', P, amac: 'Balık tut, sat, oltanı geliştir; boss balıkları alt et ve adanın efsanesi DEV MUTANT BALİNA’yı yakala.',
+  ipuclari: ['Olta seçiliyken basılı tut: güç topla, bırak: at. Şamandıra batınca TIKLA.', 'Makarada basılı tut: yeşil alanı balığın üstünde tut.', 'Balığı tutar tutmaz 360 derece dön: değeri x1.5!', 'Izgarada pişmiş balık x1.6 eder. Kaptan seni gizli adaya götürür.'],
+  ctx: () => `$${Math.round(st.para)} · olta ${ME.olta} · buzluk ${ME.inv.length} · boss ${st.boss ? st.boss.id : '-'} · gizli ${pl.gizli}`,
+  goals: [
+    { id: 'ilk', ad: 'İlk balığı tut', ok: () => Object.keys(ME.tur || {}).length > 0 }, { id: 'tur5', ad: '5 farklı tür', ok: () => Object.keys(ME.tur || {}).length >= 5 },
+    { id: 'gunes', ad: 'Güneş balığı', ok: () => tur('gunes') }, { id: 'kilic', ad: 'Kılıç balığı', ok: () => tur('kilic') }, { id: 'kopek', ad: 'Köpekbalığı', ok: () => tur('kopek') },
+    { id: 't360', ad: '360 numarası', ok: () => (ME.t360 || 0) > 0 }, { id: 'pisir', ad: 'Tam kıvamında pişir', ok: () => (ME.pisti || 0) > 0 }, { id: 'yesil', ad: 'Rulette YEŞİL kazan', ok: () => !!ME.yesil },
+    { id: 'olta2', ad: 'Profesyonel olta', ok: () => ME.olta >= 2 }, { id: 'olta3', ad: 'Efsane olta', ok: () => ME.olta >= 3 }, { id: 'zipkin', ad: 'Zıpkın tüfeği', ok: () => ME.zipkin },
+    { id: 'marti', ad: 'Dev martıyı vur', ok: () => (st.marti || 0) > 0 }, { id: 'k10k', ad: 'Takım $10.000 kazandı', ok: () => st.kazanc >= 1e4 },
+    { id: 'ton', ad: 'Dev Ton Balığı’nı yen', ok: () => yen('ton') }, { id: 'kalamar', ad: 'Kral Kalamar’ı yen', ok: () => yen('kalamar') },
+    { id: 'gizli', ad: 'Gizli adaya git', ok: () => !!ME.gizliGordu }, { id: 'altin', ad: 'Altın Balık', ok: () => tur('altin') }, { id: 'ay', ad: 'Ay Balığı', ok: () => tur('ay') },
+    { id: 'balina', ad: 'DEV MUTANT BALİNA', ok: () => yen('balina') },
+  ] });

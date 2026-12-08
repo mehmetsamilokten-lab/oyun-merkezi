@@ -9,6 +9,7 @@ import { createRoom, Remotes, params, qs } from '../../shared/net.js';
 import { WORLD, PRICE, TOOLS, UPG, BUILD, VEH, FLAGS, SOZLESME } from './data.js';
 import * as Wd from './world.js';
 import { capsuleMesh, toolView, buildingMesh, beltMats, beltY, vehicleMesh, rocketFx } from './models.js';
+import { setupKit } from '../../shared/kit.js';
 const { heightAt, brush, dirt, stat, STATIONS, dustTex, texDirty } = Wd;
 const S = WORLD.S;
 const BD = Object.fromEntries(BUILD.map(b => [b.id, b])), VD = Object.fromEntries(VEH.map(v => [v.id, v]));
@@ -547,3 +548,21 @@ function loop() {
 setTimeout(() => $('flash').classList.remove('on'), 300);
 loop();
 window.DBG = { meteorNow: () => { meteorT = .01; },  st, pl, ME, get blds() { return blds; }, get caps() { return caps; }, get vehs() { return vehs; }, act, stat, openPanel, get room() { return room; }, W, input };
+
+// ===================== %100 LİSTESİ =====================
+const hasB = (t, n = 1) => blds.filter(b => b.tip === t).length >= n, hasT = t => ME.tools.includes(t);
+setupKit({ game: 'moon', ad: 'Ay Süpürücüleri', P, amac: 'Ay’ın tamamını temizle: tozu süpür, sat, daha iyi aletler, robotlar ve araçlar alıp işi otomatiğe bağla.',
+  ipuclari: ['Sol tık basılı: süpür. Alet dolunca Q: kapsül yap ya da üsteki TESLİM terminaline götür.', 'Malzeme Duvarı’ndan yeni alet, Yükseltmeler’den ekip geliştirmesi al.', 'İnşa Aleti alınca B: konveyör, robot, güneş paneli, makine kur.', 'Meteor yağmurundan sonra parlayan parçaları topla!'],
+  ctx: () => `$${Math.round(st.para)} · sektör ${stat.secClean}/${stat.secCount} · alet ${ME.sel} · yapı ${blds.length}`,
+  goals: [
+    { id: 'ilk', ad: 'İlk tozu sat', ok: () => st.kazanc > 0 },
+    { id: 'tirnak', ad: 'Tırnak fırçası al', ok: () => hasT('tirnak') }, { id: 'ev', ad: 'Ev süpürgesine geç', ok: () => hasT('ev') }, { id: 'ekstra', ad: 'Ekstra geniş süpürge', ok: () => hasT('ekstra') },
+    { id: 'insa', ad: 'İnşa aletini al', ok: () => hasT('insa') }, { id: 'bant', ad: 'Konveyör bandı kur', ok: () => hasB('bant') }, { id: 'robot', ad: 'Robot süpürge kur', ok: () => hasB('robot1') || hasB('robot2') },
+    { id: 'gunes', ad: 'Güneş paneli kur', ok: () => hasB('gunes') }, { id: 'basinc', ad: 'Basınç odası: ay kumu üret', ok: () => hasB('basinc') }, { id: 'pres', ad: 'Taş pres: tuğla üret', ok: () => hasB('pres') },
+    { id: 'garaj', ad: 'Garaj kur', ok: () => hasB('garaj') }, { id: 'arac', ad: 'İlk aracını al', ok: () => vehs.length > 0 }, { id: 'mega', ad: 'Megavakum Überdüper Çekici', ok: () => vehs.some(v => v.tip === 'mega') },
+    { id: 'jonas', ad: 'J.O.N.A.S. çalıştır', ok: () => hasB('jonas') }, { id: 'jonas5', ad: '5 J.O.N.A.S.', ok: () => hasB('jonas', 5) },
+    { id: 's10', ad: '10 sektör temizle', ok: () => stat.secClean >= 10 }, { id: 's50', ad: '50 sektör temizle', ok: () => stat.secClean >= 50 }, { id: 's150', ad: '150 sektör temizle', ok: () => stat.secClean >= 150 },
+    { id: 'k10k', ad: '$10.000 kazan', ok: () => st.kazanc >= 1e4 }, { id: 'k100k', ad: '$100.000 kazan', ok: () => st.kazanc >= 1e5 },
+    { id: 'bayrak', ad: 'Bir bayrak bul', ok: () => st.bayrak.length > 0 }, { id: 'bayraklar', ad: 'Bütün bayrakları bul', ok: () => st.bayrak.length >= FLAGS.length },
+    { id: 'final', ad: 'AY TERTEMİZ', ok: () => st.final },
+  ] });
