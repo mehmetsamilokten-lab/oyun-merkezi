@@ -10,6 +10,10 @@ import { makeAvatar } from './shared/avatar.js';
 import { createRoom, Remotes, params, saveProfile, qs } from './shared/net.js';
 import { goalPct } from './shared/kit.js';
 import { setupFun } from './lobby-fun.js';
+import { V } from './ver.js';
+// Sürüm kontrolü: tarayıcı eski dosyaları önbellekte tutuyorsa uyar
+{ const b = document.createElement('div'); b.style.cssText = 'position:fixed;left:12px;bottom:8px;z-index:30;font:600 11px system-ui;color:#8a7a5a;opacity:.8'; b.textContent = 'sürüm ' + V; document.body.appendChild(b);
+  fetch('version.json?' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => { if (j.v !== V) { const u = document.createElement('div'); u.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:99;background:#e0a030;color:#2a1a00;padding:10px 16px;border-radius:12px;font:800 15px system-ui;box-shadow:0 6px 20px #0005;cursor:pointer'; u.textContent = '🔄 Yeni sürüm var! Dokun ve yenile (olmazsa Mac: Cmd+Shift+R)'; u.onclick = () => location.reload(); document.body.appendChild(u); } }).catch(() => {}); }
 
 // ---------- Ölçüler ----------
 const R = 22, H = 16, CW = 16, Z0 = -Math.sqrt(R * R - (CW / 2) ** 2);
