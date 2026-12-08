@@ -46,6 +46,8 @@ function roll(T) {
   for (const [s, mult, p] of [...T.tab].reverse()) { acc += p * L; if (r < acc) return { s, mult }; }
   return null;
 }
+// %7 şansla bir hücrede 🎁 çıkar: bilet bitince aynı türden bedava bilet verir
+function bonusify(c, win) { if (Math.random() < .07) { const free = c.map((s, i) => i).filter(i => !win || c[i] !== win.s); c[free[Math.random() * free.length | 0]] = '🎁'; } return c; }
 function fill(T, win) {
   const c = Array(T.cells), pool = T.sym.filter(s => !win || s !== win.s);
   let idx = [...Array(T.cells).keys()].sort(() => Math.random() - .5);
@@ -72,10 +74,10 @@ function drawBase(cv, T, cells) {
 }
 function drawFoil(cv, T) { const x = cv.getContext('2d'); layout(T).forEach(c => { const g = x.createLinearGradient(c.x, c.y, c.x + c.w, c.y + c.h); g.addColorStop(0, '#c9ced6'); g.addColorStop(.5, '#f2f4f7'); g.addColorStop(1, '#9aa1ab'); x.fillStyle = g; x.beginPath(); x.roundRect(c.x - 2, c.y - 2, c.w + 4, c.h + 4, 7); x.fill(); x.fillStyle = 'rgba(80,90,100,.35)'; x.font = '900 11px Trebuchet MS'; x.fillText('KAZI', c.x + 18, c.y + 27); }); }
 function newTicket(T, toRobot) {
-  const win = roll(T), cells = fill(T, win), el = document.createElement('div'); el.className = 'ticket';
+  const win = roll(T), cells = bonusify(fill(T, win), win), el = document.createElement('div'); el.className = 'ticket';
   const base = document.createElement('canvas'), foil = document.createElement('canvas'); base.width = foil.width = W; base.height = foil.height = H; foil.className = 'foil';
   drawBase(base, T, cells); drawFoil(foil, T); el.append(base, foil);
-  const t = { T, win, cells, el, base, foil, prize: prizeOf(T, win), done: false, manual: !toRobot, cellsLeft: layout(T).map((c, i) => i), prog: 0 };
+  const t = { T, win, cells, el, base, foil, prize: prizeOf(T, win), bonus: cells.includes('🎁'), done: false, manual: !toRobot, cellsLeft: layout(T).map((c, i) => i), prog: 0 };
   if (toRobot) { robotQ.push(t); renderRobot(); return t; }
   const d = $('table').getBoundingClientRect(); el.style.left = (d.width / 2 - W / 2 + (Math.random() - .5) * 120) + 'px'; el.style.top = (d.height / 2 - H / 2 + (Math.random() - .5) * 80) + 'px';
   $('table').appendChild(el); tickets.push(t); bindTicket(t); focus(t); return t;
@@ -109,6 +111,7 @@ function resolve(t) {
   const r = document.createElement('div'); r.className = 'res ' + (t.prize > 0 ? 'win' : 'lose'); r.textContent = t.prize > 0 ? `KAZANDIN ${fmt(t.prize)}` : `KAYBETTİN -${fmt(t.T.fiyat)}`; t.el.appendChild(r);
   if (t.prize > 0) { addMoney(t.prize); sfx.win(t.prize / t.T.fiyat); if (t.prize >= t.T.fiyat * 10) brag(`${P.name} ${t.T.ad} biletinden ${fmt(t.prize)} kazandı! 🎉`); }
   else sfx.lose();
+  if (t.bonus) { toast('🎁 BONUS: bedava ' + t.T.ad + ' bileti!'); setTimeout(() => newTicket(t.T, !t.manual), 900); }
   setTimeout(() => { if (tickets.includes(t)) { t.el.style.transition = 'transform .4s, opacity .4s'; t.el.style.transform = 'translateY(-40px) scale(.9)'; t.el.style.opacity = '0'; setTimeout(() => remove(t), 400); } }, t.prize > 0 ? 1500 : 2200);
   ui(); save();
 }
@@ -217,10 +220,13 @@ const sfx = { scr: () => { const n = performance.now(); if (n - scrT < 60) retur
 // ===================== AĞ (arkadaş masaları) =====================
 const friends = {}, feed = [];
 function brag(s) { feed.unshift(s); feed.length = Math.min(feed.length, 6); room?.send({ t: 'b', s }); drawFeed(); }
-function drawFeed() { $('feed').innerHTML = Object.entries(friends).map(([n, f]) => `💼 <b>${n}</b> ${fmt(f.para)} · borç ${fmt(f.borc)}`).join('<br>') + (feed.length ? '<hr style="border-color:#34507a">' + feed.join('<br>') : '') || 'Aynı oda kodundaki arkadaşların burada görünür.'; }
+function drawFeed() { $('feed').innerHTML = Object.entries(friends).map(([n, f]) => `💼 <b>${n}</b> ${fmt(f.para)} · borç ${fmt(f.borc)} <button class="gift" data-n="${n}" title="Paranın %10'unu gönder">🎁</button>`).join('<br>') + (feed.length ? '<hr style="border-color:#34507a">' + feed.join('<br>') : '') || 'Aynı oda kodundaki arkadaşların burada görünür.'; }
 const room = createRoom('kazi-' + P.room, {
-  onMessage: (from, m) => { if (room.isHost) room.relay(from, m); if (m.t === 'st') { friends[m.n] = m; drawFeed(); } else if (m.t === 'b') { feed.unshift(m.s); feed.length = Math.min(feed.length, 6); drawFeed(); toast(m.s); } },
+  onMessage: (from, m) => { if (room.isHost) room.relay(from, m); if (m.t === 'st') { friends[m.n] = m; drawFeed(); } else if (m.t === 'g') onGift(m); else if (m.t === 'b') { feed.unshift(m.s); feed.length = Math.min(feed.length, 6); drawFeed(); toast(m.s); } },
 });
+// Arkadaşa para gönderme (borcu birlikte kapatmak için)
+$('feed').addEventListener('click', e => { const b = e.target.closest('.gift'); if (!b) return; const v = Math.floor(S.para * .1); if (v < 1) return toast('Gönderecek paran yok'); S.para -= v; save(); ui(); room.send({ t: 'g', to: b.dataset.n, from: P.name, v }); brag(`🎁 ${P.name} → ${b.dataset.n}: $${fmt(v)}`); });
+function onGift(m) { if (m.to !== P.name) return; S.para += m.v; save(); ui(); toast(`🎁 ${m.from} sana $${fmt(m.v)} gönderdi!`); }
 setInterval(() => room.send({ t: 'st', n: P.name, para: S.para, borc: S.borc }), 3000);
 
 // ===================== DÖNGÜ =====================

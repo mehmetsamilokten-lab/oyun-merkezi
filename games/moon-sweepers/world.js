@@ -72,6 +72,18 @@ export function brush(wx, wz, r, power = 110) {
   if (rem) { texDirty.v = true; stat.remain -= rem; secCountUpd(); }
   return { kg: rem / 255 / (PX * PX) * DENS, newSec: stat.secClean - before };
 }
+// Meteor çarpması: bölgeye yeniden toz serper
+export function spill(wx, wz, r) {
+  const cx = (wx + S / 2) * PX, cy = (wz + S / 2) * PX, R = r * PX;
+  const x0 = Math.max(0, Math.floor(cx - R)), x1 = Math.min(N - 1, Math.ceil(cx + R)), y0 = Math.max(0, Math.floor(cy - R)), y1 = Math.min(N - 1, Math.ceil(cy + R));
+  let add = 0;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const d = Math.hypot(x + .5 - cx, y + .5 - cy) / R; if (d > 1) continue;
+    const i = y * N + x, tgt = Math.round(255 * (d < .25 ? .35 : Math.min(1, (1 - d) * 1.6))); if (dirt[i] >= tgt) continue;
+    const k = tgt - dirt[i]; dirt[i] = tgt; add += k; const s = secOf(x, y); secRemain[s] += k; if (secRemain[s] > secTotal[s]) secTotal[s] = secRemain[s];
+  }
+  if (add) { texDirty.v = true; stat.remain += add; if (stat.remain > stat.total) stat.total = stat.remain; secCountUpd(); }
+}
 export const dirtAt = (wx, wz) => { const x = Math.floor((wx + S / 2) * PX), y = Math.floor((wz + S / 2) * PX); return x < 0 || y < 0 || x >= N || y >= N ? 0 : dirt[y * N + x]; };
 export const secCenter = i => ({ x: (i % SEC + 0.5) * SECTOR - S / 2, z: (Math.floor(i / SEC) + 0.5) * SECTOR - S / 2 });
 export const secIndex = (wx, wz) => Math.floor((wz + S / 2) / SECTOR) * SEC + Math.floor((wx + S / 2) / SECTOR);

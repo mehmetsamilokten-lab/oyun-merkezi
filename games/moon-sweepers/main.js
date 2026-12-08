@@ -33,7 +33,7 @@ const W = Wd.buildWorld(scene);
 const flash = new THREE.SpotLight(0xfff4e0, 0, 30, .55, .5, 1.2); camera.add(flash); flash.position.set(0, -.1, 0); flash.target.position.set(0, -.3, -5); camera.add(flash.target);
 
 // ================= DURUM =================
-const st = { para: 0, kazanc: 0, upg: {}, gun: .18, ay: 0, bayrak: [], final: false };
+const st = { para: 0, kazanc: 0, upg: {}, gun: .18, ay: 0, bayrak: [], final: false, rocks: [] };
 UPG.forEach(u => st.upg[u.id] = 0);
 let blds = [], caps = [], vehs = [], agents = [];
 let nextId = 1; const nid = () => (room?.id?.slice(-4) || 'h') + '-' + (nextId++);
@@ -151,6 +151,7 @@ function hostAct(m, from) {
     blds.push(b); bcastB(); pushState();
   }
   else if (a === 'rm') { const b = blds.find(b => b.id === m.id); if (b) { const d = BD[b.tip]; st.para += (b.tip === 'bant' ? Math.ceil(Math.hypot(b.x2 - b.x, b.z2 - b.z) * d.fiyat) : d.fiyat) * .5; blds = blds.filter(x => x !== b); caps.forEach(c => { if (c.b === b.id) c.b = null; }); bcastB(); pushState(); } }
+  else if (a === 'rock') { const r = st.rocks.find(r => r.id === m.id); if (r) { st.rocks = st.rocks.filter(x => x !== r); const v = 25 * mult(); st.para += v; st.kazanc += v; sendFx({ f: 'money', v, to: from }); sendFx({ f: 'toast', s: '☄️ Meteor parçası satıldı!', to: from }); pushState(); } }
   else if (a === 'flag') { if (!st.bayrak.includes(m.i)) { st.bayrak.push(m.i); st.para += 100; sendFx({ f: 'toast', s: `🏳️ ${FLAGS[m.i]} bayrağı bulundu! +100$ (${st.bayrak.length}/${FLAGS.length})` }); pushState(); } }
   else if (a === 'vunload') { const v = vehs.find(v => v.id === m.id); if (v) v.load = 0; const val = earn(m.kg); sendFx({ f: 'money', v: val, to: from }); }
   else if (a === 'yeniay') { if (!st.final) return; st.ay++; st.final = false; Wd.resetDirt(); for (const b of blds) if (b.tip === 'jonas') b.sec = -1; send(snapshot()); pushState(); }
@@ -159,7 +160,7 @@ function sendGot(k, to) { if (!room || to === room.id) gotItem(k); else send({ t
 function sendFx(m) { const msg = { t: 'fx', ...m }; if (!m.to || !room || m.to === room.id) fx(msg); if (!room || m.to !== room.id) send(msg); }
 function pushState() { send({ t: 's', st }); }
 function gotItem(k) { if (!ME.tools.includes(k)) ME.tools.push(k); ME.sel = k; saveMe(); setViewTool(); chime(); toast(TOOLS.find(t => t.id === k).ad + ' alındı!'); if (panelTip) renderPanel(); }
-function fx(m) { if (m.to && room && m.to !== room.id) return; if (m.f === 'toast') toast(m.s); else if (m.f === 'money') moneyPop(m.v); else if (m.f === 'rocket') rockets.push(rocketFx(scene, m.x, groundAt(m.x, m.z), m.z)); else if (m.f === 'final') showFinal(); }
+function fx(m) { if (m.to && room && m.to !== room.id) return; if (m.f === 'toast') toast(m.s); else if (m.f === 'money') moneyPop(m.v); else if (m.f === 'rocket') rockets.push(rocketFx(scene, m.x, groundAt(m.x, m.z), m.z)); else if (m.f === 'final') showFinal(); else if (m.f === 'meteor') for (const [x, z, r] of m.l) falling.push({ x, z, r, t: 0, mesh: null }); }
 
 // ---------- kapsül + bant simülasyonu (host) ----------
 const beltLen = b => Math.max(.01, Math.hypot(b.x2 - b.x, b.z2 - b.z));
@@ -303,12 +304,14 @@ function interactTick() {
   for (const v of vehs) { const d = Math.hypot(v.x - p.x, v.z - p.z); if (!v.drv && d < VD[v.tip].r * 1.7 + 2.4) { best = { t: 'veh', o: v }; bd = 0; } }
   for (const b of blds) { const d = Math.hypot(b.x - p.x, b.z - p.z); if ((b.tip === 'garaj' && d < 5.5) || (b.tip === 'yukleyici' && d < 2.4)) best = { t: 'bld', o: b }; }
   for (const f of W.flags) if (!st.bayrak.includes(f.i) && Math.hypot(f.x - p.x, f.z - p.z) < 2.5) best = { t: 'flag', o: f };
+  for (const r of st.rocks) if (Math.hypot(r.x - p.x, r.z - p.z) < 2.2) best = { t: 'rock', o: r };
   if (!best) for (const c of caps) if (!c.b && Math.hypot(c.x - p.x, c.z - p.z) < 1.5) { best = { t: 'cap', o: c }; break; }
   const names = { malzeme: 'Malzeme Duvarı', yukseltme: 'Yükseltmeler', harita: 'Ay Haritası', teslim: 'Yükünü teslim et (' + ME.load.toFixed(2) + ' kg)', isinlan: 'Işınlanma' };
   let txt = '';
   if (best?.t === 'term') txt = 'E · ' + names[best.o.tip];
   else if (best?.t === 'veh') txt = 'E · ' + VD[best.o.tip].ad + ' sür';
   else if (best?.t === 'bld') txt = best.o.tip === 'garaj' ? 'E · Garaj (araç satın al)' : 'E · Yükünü kapsülle, banda koy';
+  else if (best?.t === 'rock') txt = 'E · Meteor parçasını al (+' + fmt(25 * mult()) + ' $)';
   else if (best?.t === 'flag') txt = 'E · Bayrağı al: ' + best.o.ad;
   else if (best?.t === 'cap') txt = 'E · Kapsülü al (' + best.o.kg.toFixed(1) + ' kg ' + best.o.k + ')';
   if (!(input.held.mouse && ME.load >= capOf(tool()) - 1e-4)) hint(txt);
@@ -317,6 +320,7 @@ function interactTick() {
   else if (best.t === 'veh') { pl.veh = best.o.id; best.o.drv = room?.id; vc.sp = 0; pl.yaw = 0; pl.pitch = 0; view.visible = false; toast('W/S gaz-fren · A/D dön · hareket ederken temizler · Q boşalt · E in'); }
   else if (best.t === 'bld') { if (best.o.tip === 'garaj') openPanel('garaj', best.o); else if (ME.load > 0) { const b = best.o; act({ a: 'cap', x: b.x + Math.sin(b.rot) * 1.5, z: b.z + Math.cos(b.rot) * 1.5, kg: ME.load }); ME.load = 0; chime(); } else toast('Aletin boş'); }
   else if (best.t === 'flag') act({ a: 'flag', i: best.o.i });
+  else if (best.t === 'rock') act({ a: 'rock', id: best.o.id });
   else if (best.t === 'cap') { const c = best.o; if (c.k === 'toz' && capOf(tool()) - ME.load >= c.kg) { ME.load += c.kg; act({ a: 'grab', id: c.id }); caps = caps.filter(x => x !== c); } else toast(c.k !== 'toz' ? 'İşlenmiş ürün: banda ya da teslim noktasına götür' : 'Aletinde yer yok'); }
 }
 function sellLoad() { if (ME.load <= .001) return toast('Teslim edecek tozun yok'); act({ a: 'sell', kg: ME.load, k: 'toz' }); ME.load = 0; saveMe(); }
@@ -347,6 +351,37 @@ const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE
 const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: .08, color: 0xd8d8dc, transparent: true, opacity: .9, depthWrite: false })); pts.frustumCulled = false; scene.add(pts);
 function puff(x, z, n, s) { for (let k = 0; k < n; k++) { const i = pIdx++ % PN; pPos.set([x + (Math.random() - .5) * s, groundAt(x, z) + .05, z + (Math.random() - .5) * s], i * 3); pVel.set([(Math.random() - .5) * 1.2, .4 + Math.random() * 1.2, (Math.random() - .5) * 1.2], i * 3); pLife[i] = 1; } }
 function tickPuffs(dt) { for (let i = 0; i < PN; i++) { if (pLife[i] <= 0) { pPos[i * 3 + 1] = -999; continue; } pLife[i] -= dt * .8; pVel[i * 3 + 1] -= 1.62 * dt; for (let a = 0; a < 3; a++) pPos[i * 3 + a] += pVel[i * 3 + a] * dt; } pGeo.attributes.position.needsUpdate = true; }
+
+// ================= METEOR YAĞMURU =================
+// Host belirli aralıklarla temizlenmiş bölgelere meteor düşürür: toz geri gelir, değerli parçalar kalır.
+const falling = [], rockMeshes = new Map();
+let meteorT = 240 + Math.random() * 120, meteorWarned = false;
+function simMeteor(dt) {
+  meteorT -= dt;
+  if (!meteorWarned && meteorT < 20) { meteorWarned = true; sendFx({ f: 'toast', s: '☄️ UYARI: 20 saniye içinde meteor yağmuru! Robotların temizlediği yerler tozlanabilir.' }); }
+  if (meteorT > 0) return;
+  meteorT = 300 + Math.random() * 180; meteorWarned = false;
+  const clean = []; for (let i = 0; i < Wd.secRemain.length; i++) if (Wd.secTotal[i] > 0 && !Wd.secDirty(i)) clean.push(i);
+  const n = 3 + (Math.random() * 4 | 0), l = [];
+  for (let k = 0; k < n; k++) { const c = clean.length ? Wd.secCenter(clean[Math.random() * clean.length | 0]) : { x: (Math.random() - .5) * S * .8, z: (Math.random() - .5) * S * .8 }; const x = c.x + (Math.random() - .5) * 12, z = c.z + (Math.random() - .5) * 12; if (Math.hypot(x, z) < WORLD.BASE_R + 4) continue; l.push([+x.toFixed(1), +z.toFixed(1), +(2.5 + Math.random() * 3).toFixed(1)]); st.rocks.push({ id: nid(), x: +x.toFixed(1), z: +z.toFixed(1) }); }
+  if (l.length) { sendFx({ f: 'meteor', l }); pushState(); }
+}
+const meteorMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffa040).multiplyScalar(3), toneMapped: false });
+const rockMat = new THREE.MeshStandardMaterial({ color: 0x3a2a24, emissive: 0xff5a10, emissiveIntensity: .8, roughness: .9, flatShading: true });
+function tickMeteors(dt) {
+  for (const f of falling) {
+    if (!f.mesh) { f.mesh = new THREE.Mesh(new THREE.SphereGeometry(.6, 8, 6), meteorMat); scene.add(f.mesh); }
+    f.t += dt; const k = Math.min(1, f.t / 1.6), gy = groundAt(f.x, f.z);
+    f.mesh.position.set(f.x - 40 * (1 - k), gy + 90 * (1 - k), f.z - 25 * (1 - k));
+    if (k >= 1) { scene.remove(f.mesh); f.done = true; Wd.spill(f.x, f.z, f.r); puff(f.x, f.z, 60, f.r * 1.4); const d = Math.hypot(pl.p.x - f.x, pl.p.z - f.z); if (d < 60) { shakeT = Math.max(shakeT, .5 * (1 - d / 60)); boomSnd(); } }
+  }
+  for (let i = falling.length - 1; i >= 0; i--) if (falling[i].done) falling.splice(i, 1);
+  for (const [id, me] of rockMeshes) if (!st.rocks.find(r => r.id === id)) { scene.remove(me); rockMeshes.delete(id); }
+  for (const r of st.rocks) if (!rockMeshes.has(r.id)) { const me = new THREE.Mesh(new THREE.DodecahedronGeometry(.45, 0), rockMat); me.position.set(r.x, groundAt(r.x, r.z) + .3, r.z); me.castShadow = true; scene.add(me); rockMeshes.set(r.id, me); }
+  rockMat.emissiveIntensity = .5 + Math.sin(performance.now() / 300) * .35;
+}
+let shakeT = 0;
+function boomSnd() { if (!AC) return; const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(90, AC.currentTime); o.frequency.exponentialRampToValueAtTime(30, AC.currentTime + .8); g.gain.setValueAtTime(.25, AC.currentTime); g.gain.exponentialRampToValueAtTime(.001, AC.currentTime + .9); o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + .9); }
 
 // ================= ARAYÜZ =================
 const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'K' : n.toFixed(2);
@@ -416,6 +451,7 @@ function drawMap(cv) {
   const m = (wx, wz) => [(wx / S + .5) * 512, (wz / S + .5) * 512];
   x.fillStyle = '#3db8ff'; for (const s of STATIONS) { const [a, b] = m(s.x, s.z); x.beginPath(); x.arc(a, b, 7, 0, 7); x.fill(); }
   for (const b of blds) { const ag = agents.find(a => a[0] === b.id), [a, c] = m(ag ? ag[1] : b.x, ag ? ag[2] : b.z); x.fillStyle = b.tip === 'jonas' ? '#ff3030' : '#ffe08a'; x.fillRect(a - 2, c - 2, 4, 4); }
+  x.fillStyle = '#ff7a20'; for (const r of st.rocks) { const [a, b] = m(r.x, r.z); x.beginPath(); x.arc(a, b, 3, 0, 7); x.fill(); }
   x.fillStyle = '#7dff6a'; for (const f of W.flags) if (!st.bayrak.includes(f.i)) { const [a, b] = m(f.x, f.z); x.fillRect(a - 2, b - 2, 4, 4); }
   for (const [, r] of remotes.map) { const [a, b] = m(r.obj.position.x, r.obj.position.z); x.fillStyle = '#fff'; x.beginPath(); x.arc(a, b, 4, 0, 7); x.fill(); }
   const [a, b] = m(pl.p.x, pl.p.z); x.fillStyle = '#ff7a1a'; x.beginPath(); x.arc(a, b, 6, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke();
@@ -475,7 +511,7 @@ function loop() {
   input.took('mouse_click'); rmb = false;
   if (isHost()) {
     st.gun = (st.gun + dt / (WORLD.DAY_MIN * 60)) % 1;
-    simCaps(dt); simAgents(dt);
+    simCaps(dt); simAgents(dt); simMeteor(dt);
     hostT -= dt; if (hostT <= 0) { hostT = .2;
       send({ t: 'cp', c: caps.map(c => ({ id: c.id, k: c.k, kg: +c.kg.toFixed(2), b: c.b, x: +c.x.toFixed(2), z: +c.z.toFixed(2) })) });
       send({ t: 'vs', v: vehs.map(v => ({ id: v.id, tip: v.tip, x: +v.x.toFixed(2), z: +v.z.toFixed(2), yaw: +v.yaw.toFixed(2), load: v.load || 0, drv: v.drv || null, owner: v.owner })) });
@@ -491,7 +527,8 @@ function loop() {
     send({ t: 'p', id: room.id, n: P.name, c: P.color, x: +pl.p.x.toFixed(2), y: +pl.p.y.toFixed(2), z: +pl.p.z.toFixed(2), r: +(pl.yaw + Math.PI).toFixed(2), a: input.held.mouse ? 1 : 0, vh: v?.id, vx: v?.x, vz: v?.z, vy: v?.yaw });
     if (strokes.length) { send({ t: 'st', r: strokeW, p: strokes, w: strokePow }); strokes = []; }
   }
-  syncCaps(); syncVehs(); remotes.tick(dt); tickPuffs(dt);
+  syncCaps(); syncVehs(); remotes.tick(dt); tickPuffs(dt); tickMeteors(dt);
+  if (shakeT > 0) { shakeT -= dt; camera.position.x += (Math.random() - .5) * shakeT * .6; camera.position.y += (Math.random() - .5) * shakeT * .6; }
   for (let i = rockets.length - 1; i >= 0; i--) if (!rockets[i](dt)) rockets.splice(i, 1);
   beltOff += dt * 1.2; for (const m of beltMats) m.map.offset.y = beltOff;
   const agMap = new Map(agents.map(a => [a[0], a])), now = performance.now();
@@ -509,4 +546,4 @@ function loop() {
 }
 setTimeout(() => $('flash').classList.remove('on'), 300);
 loop();
-window.DBG = { st, pl, ME, get blds() { return blds; }, get caps() { return caps; }, get vehs() { return vehs; }, act, stat, openPanel, get room() { return room; }, W, input };
+window.DBG = { meteorNow: () => { meteorT = .01; },  st, pl, ME, get blds() { return blds; }, get caps() { return caps; }, get vehs() { return vehs; }, act, stat, openPanel, get room() { return room; }, W, input };

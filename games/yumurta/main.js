@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Input } from '../../shared/input.js';
 import { makeAvatar } from '../../shared/avatar.js';
 import { createRoom, Remotes, params, qs } from '../../shared/net.js';
+import { toast, hint, tone, chime } from '../../shared/kit.js';
 
 // ===================== İÇERİK =====================
 // Katmanlar (dıştan içe). ag: vuruş başına tedirginlik, val: satış değeri
@@ -267,14 +268,10 @@ function simon() {
   $('mx').onclick = closeM; next();
 }
 function endScreen(by) { chime(); modal(`<h2>🐔 GİZEM ÇÖZÜLDÜ</h2><p>Dev yumurtanın içinden… bir <b>TAVUK</b> çıktı. ${by} yakaladı!</p><p>Yumurta #${st.egg} tamamlandı. Paran: $${ME.para}</p>${isHost() ? '<button id="ne">Yeni yumurta getir</button>' : '<p><small>Oda sahibi yeni yumurtayı getirecek.</small></p>'} <button id="mx">Kapat</button>`); if ($('ne')) $('ne').onclick = () => { act({ a: 'newegg' }); closeM(); }; $('mx').onclick = closeM; }
-let toastT; function toast(s) { $('toast').textContent = s; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 3000); }
-let lastHint = ''; function hint(s) { if (s === lastHint) return; lastHint = s; $('prompt').textContent = s; $('prompt').classList.toggle('on', !!s); }
 function modal(h) { $('mbody').innerHTML = h; $('modal').classList.remove('hidden'); input.blocked = true; document.exitPointerLock?.(); }
 function closeM() { $('modal').classList.add('hidden'); input.blocked = false; if (!touch) canvas.requestPointerLock?.(); }
 $('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeM(); });
 $('blobby').onclick = () => { saveMe(); $('flash').classList.add('on'); setTimeout(() => location.href = '../../index.html' + qs(P, { from: 'yumurta' }), 400); };
-let AC; function tone(f, d, type = 'sine', v = .1) { try { AC = AC || new AudioContext(); const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, AC.currentTime); g.gain.exponentialRampToValueAtTime(.001, AC.currentTime + d); o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + d); } catch {} }
-const chime = () => { tone(660, .2, 'triangle'); setTimeout(() => tone(990, .25, 'triangle'), 90); };
 canvas.addEventListener('mousedown', e => { if (e.button === 0 && (input.locked || touch)) input.pressed.mouse_click = true; });
 
 // ===================== GÖRSEL =====================

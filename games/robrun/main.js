@@ -98,6 +98,9 @@ for (let k = 0; k < 14; k++) { const lane = k % 2 ? 1 : -1, ax = ORG + R / 2 + (
 const ME = (() => { const d = { bank: 0, xp: 0, gad: {}, role: null }; try { return Object.assign(d, JSON.parse(localStorage.getItem('robrun-' + P.room + '-' + P.name) || '{}')); } catch { return d; } })();
 const saveMe = () => { try { localStorage.setItem('robrun-' + P.room + '-' + P.name, JSON.stringify(ME)); } catch {} };
 const lvl = () => LEVELS.filter(l => ME.xp >= l).length;
+// Polis helikopteri: 3+ yıldızda tepende uçar, ışığıyla izler; altındayken aranma düşmez
+const heli = new THREE.Group(); { const b = new THREE.MeshStandardMaterial({ color: 0x1a2a4a }); const body = new THREE.Mesh(new THREE.SphereGeometry(1.6, 14, 10), b); body.scale.set(1, .8, 1.6); heli.add(body); const tail = new THREE.Mesh(new THREE.BoxGeometry(.3, .3, 4), b); tail.position.z = -3.6; heli.add(tail); const rot = new THREE.Mesh(new THREE.BoxGeometry(8, .08, .3), new THREE.MeshStandardMaterial({ color: 0x222222 })); rot.position.y = 1.4; heli.add(rot); heli.userData.rot = rot; const sl = new THREE.SpotLight(0xffffff, 400, 60, .28, .4); sl.position.y = -1; heli.add(sl, sl.target); heli.userData.sl = sl; heli.visible = false; }
+let heliOn = false; scene.add(heli);
 let bag = 0, wanted = 0, wantT = 0, jailT = 0, stunT = 0, car = null, act = null;
 const bagCap = () => ME.gad.canta ? 30000 : 10000;
 const cool = {}; // lootId -> zaman (host paylaşır)
@@ -162,6 +165,7 @@ function robberTick(dt) {
   } else $('prog').style.display = 'none';
   // teslim
   const mo = places.motel[0];
+  if (bag === 0 && wanted > 0 && ME.role === 'hirsiz' && Math.hypot(pl.position.x - mo.x, pl.position.z - (mo.z + 2)) < 8) { const seen = cops.some(c => Math.hypot(c.x - pl.position.x, c.z - pl.position.z) < 25); txt = seen ? 'Polis yakında! Kılık değiştiremezsin.' : `E: Kılık değiştir ($${wanted * 150}) · aranma sıfırlanır`; if (!seen && input.took('key_KeyE')) { if (ME.bank < wanted * 150) toast('Paran yetmiyor'); else { ME.bank -= wanted * 150; wanted = 0; saveMe(); toast('🕶 Yeni kıyafet, yeni sen. Aranmıyorsun.'); chime(); } } }
   if (bag > 0 && Math.hypot(pl.position.x - mo.x, pl.position.z - (mo.z + 2)) < 8) { txt = `E: $${bag} motele bırak (güvende)`; if (input.took('key_KeyE')) { bank(bag); toast('Para güvende. Lenny selam söyledi.'); } }
   for (const e of EXITS) if (bag > 0 && Math.hypot(pl.position.x - e.x, pl.position.z - e.z) < 6) { bank(bag * 1.5); toast('🏁 Şehirden kaçtın! Para x1.5'); wanted = 0; }
   // kara pazar
@@ -256,7 +260,9 @@ function loop() {
   if (car) drive(dt); else { ctrl.speed = 6 * (ME.gad.ayakkabi ? 1.25 : 1); const sp = jailT > 0 ? 0 : ctrl.update(dt, pl); pl.animate(dt, sp, input.keys.has('KeyE')); }
   if (!input.blocked && jailT <= 0) (ME.role === 'polis' ? copTick : robberTick)(dt);
   // aranma
-  if (ME.role === 'hirsiz' && wanted > 0) { const close = cops.some(c => Math.hypot(c.x - pl.position.x, c.z - pl.position.z) < 45); wantT = close ? 0 : wantT + dt; if (wantT > 25) { wanted = Math.max(0, wanted - 1); wantT = 0; toast(wanted ? 'Polisler izini kaybediyor…' : '✔ İzini kaybettirdin'); } }
+  heliOn = ME.role === 'hirsiz' && wanted >= 3 && jailT <= 0; heli.visible = heliOn || heli.position.y < 60 && heli.visible;
+  if (heli.visible) { const tp = car ? car.m.position : pl.position, ty = heliOn ? 26 : 90; heli.position.x += (tp.x - 6 - heli.position.x) * Math.min(1, dt * .8); heli.position.z += (tp.z - 6 - heli.position.z) * Math.min(1, dt * .8); heli.position.y += (ty - heli.position.y) * Math.min(1, dt * .5); heli.rotation.y = Math.atan2(tp.x - heli.position.x, tp.z - heli.position.z); heli.userData.rot.rotation.y += dt * 25; heli.userData.sl.target.position.set(tp.x - heli.position.x, -heli.position.y, tp.z - heli.position.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), -heli.rotation.y); if (heli.position.y > 85) heli.visible = false; }
+  if (ME.role === 'hirsiz' && wanted > 0) { const close = heliOn || cops.some(c => Math.hypot(c.x - pl.position.x, c.z - pl.position.z) < 45); wantT = close ? 0 : wantT + dt; if (wantT > 25) { wanted = Math.max(0, wanted - 1); wantT = 0; toast(wanted ? 'Polisler izini kaybediyor…' : '✔ İzini kaybettirdin'); } }
   sendT -= dt; if (sendT <= 0) { sendT = 1 / 12; const p = car ? car.m.position : pl.position; send({ t: 'p', id: room.id, n: P.name, c: P.color, ro: ME.role, x: +p.x.toFixed(2), y: 0, z: +p.z.toFixed(2), r: +(car ? car.m.rotation.y : pl.rotation.y).toFixed(2), a: 0, car: !!car }); if (ME.role === 'hirsiz') { const h = { t: 'heat', id: room.id, x: p.x, z: p.z, w: wanted }; if (room.isHost) heat[room.id] = { ...h, t: performance.now() }; else send(h); } }
   if (room.isHost) { simCops(dt); hostT -= dt; if (hostT <= 0) { hostT = .15; send({ t: 'cops', c: cops.map(c => ({ id: c.id, x: +c.x.toFixed(1), z: +c.z.toFixed(1), yaw: +c.yaw.toFixed(2), stun: c.stun })) }); } }
   syncCops(); remotes.tick(dt);

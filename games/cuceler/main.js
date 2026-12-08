@@ -31,20 +31,20 @@ addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); ca
 const add = (g, m, x = 0, y = 0, z = 0, p = scene) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
 const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5; return s - Math.floor(s); };
 function ctex(w, h, f, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } return t; }
-scene.add(new THREE.Mesh(new THREE.SphereGeometry(1200, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, fog: false, depthWrite: false, vertexShader: 'varying vec3 v; void main(){v=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 v; void main(){ float y=max(v.y,0.); vec3 c=mix(vec3(.75,.9,1.),vec3(.25,.55,.95),pow(y,.6)); c+=vec3(1.,.9,.6)*pow(max(dot(v,normalize(vec3(.4,.5,.3))),0.),60.)*.8; gl_FragColor=vec4(c,1.);}' })));
-scene.add(new THREE.HemisphereLight(0xdff2ff, 0x3a6a8a, 1));
+const sky = new THREE.Mesh(new THREE.SphereGeometry(1200, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, fog: false, depthWrite: false, vertexShader: 'varying vec3 v; void main(){v=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 v; void main(){ float y=max(v.y,0.); vec3 c=mix(vec3(.75,.9,1.),vec3(.25,.55,.95),pow(y,.6)); c+=vec3(1.,.9,.6)*pow(max(dot(v,normalize(vec3(.4,.5,.3))),0.),60.)*.8; gl_FragColor=vec4(c,1.);}' })); scene.add(sky);
+const hemi = new THREE.HemisphereLight(0xdff2ff, 0x3a6a8a, 1); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2d8, 2.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, far: 200 }); scene.add(sun, sun.target);
 // deniz
-const sea = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400, 160, 160).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { t: { value: 0 } }]), fog: true,
-  vertexShader: `uniform float t;
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400, 160, 160).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { amp: { value: 1 }, t: { value: 0 } }]), fog: true,
+  vertexShader: `uniform float t; uniform float amp;
 varying float vH; varying vec3 vW;
 #include <fog_pars_vertex>
-void main(){ vec3 p=position; vec4 w=modelMatrix*vec4(p,1.); float h=sin(w.x*.08+t*1.1)*.35+sin(w.z*.11+t*.8)*.3+sin((w.x+w.z)*.21+t*1.7)*.12; p.y+=h; vH=h; vW=w.xyz; vec4 mvPosition=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mvPosition;
+void main(){ vec3 p=position; vec4 w=modelMatrix*vec4(p,1.); float h=(sin(w.x*.08+t*1.1)*.35+sin(w.z*.11+t*.8)*.3+sin((w.x+w.z)*.21+t*1.7)*.12)*amp; p.y+=h; vH=h/amp; vW=w.xyz; vec4 mvPosition=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mvPosition;
 #include <fog_vertex>
 }`,
-  fragmentShader: `varying float vH; varying vec3 vW;
+  fragmentShader: `uniform float amp; varying float vH; varying vec3 vW;
 #include <fog_pars_fragment>
-void main(){ vec3 c=mix(vec3(.04,.32,.55),vec3(.15,.62,.78),smoothstep(-.5,.6,vH)); c+=vec3(.9)*smoothstep(.5,.75,vH); float f=fract(sin(dot(floor(vW.xz*1.3),vec2(12.9,78.2)))*43758.)*smoothstep(.2,.7,vH); c+=vec3(f*.15); gl_FragColor=vec4(c,1.);
+void main(){ vec3 c=mix(vec3(.04,.32,.55),vec3(.15,.62,.78),smoothstep(-.5,.6,vH)); c+=vec3(.9)*smoothstep(.5,.75,vH); float f=fract(sin(dot(floor(vW.xz*1.3),vec2(12.9,78.2)))*43758.)*smoothstep(.2,.7,vH); c+=vec3(f*.15); c*=1.-(amp-1.)*.2; gl_FragColor=vec4(c,1.);
 #include <fog_fragment>
 }` }));
 const seaU = sea.material.uniforms;
@@ -95,7 +95,7 @@ const shipG = shipMesh(); scene.add(shipG);
 const holeMeshes = [];
 // ===================== DURUM =====================
 const SH = { x: 0, z: -2, yaw: Math.PI, sp: 0, steer: 0, throttle: 0, motor: false, anchor: true, water: 0, holes: [], hp: 1 };
-const st = { gold: 0, upg: {}, items: [], enemies: [], eg: [], won: false };
+const st = { gold: 0, upg: {}, items: [], enemies: [], eg: [], won: false, storm: 0 };
 let nextId = 1;
 const me = { onShip: true, L: new THREE.Vector3(.9, DECK, -2.6), W: new THREE.Vector3(), yaw: 0, pitch: -.1, vy: 0, hp: 100, food: 100, held: null, ground: true, down: 0 };
 const input = new Input(canvas, [{ act: 'mouse', label: 'VUR', size: 80, right: 24, bottom: 120 }, { act: 'key_KeyE', label: 'E', size: 66, right: 116, bottom: 30 }, { act: 'jump', label: 'ZIPLA', size: 62, right: 24, bottom: 30 }, { act: 'key_KeyG', label: 'BIRAK', size: 56, right: 116, bottom: 106 }]);
@@ -138,9 +138,20 @@ function hostAct(m, from) {
   else if (m.a === 'buy') { const u = UPG.find(u => u.id === m.k); if (u && !st.upg[u.id] && st.gold >= u.f) { st.gold -= u.f; st.upg[u.id] = 1; fx({ f: 'toast', s: u.ad + ' alındı!' }); } }
 }
 function fx(m) { const msg = { t: 'fx', ...m }; onFx(msg); send(msg); }
-function onFx(m) { if (m.to && room && m.to !== room.id) return; if (m.f === 'toast') toast(m.s); if (m.f === 'hurt') hurt(m.d); if (m.f === 'win') win(); if (m.f === 'splash') splash(m.x, m.z); if (m.f === 'sink') { toast('🌊 GEMİ BATTI! Başlangıç adasına sürüklendiniz…'); me.onShip = true; me.L.set(0, DECK, 0); } }
+function onFx(m) { if (m.to && room && m.to !== room.id) return; if (m.f === 'bolt') boltFx = 1; if (m.f === 'toast') toast(m.s); if (m.f === 'hurt') hurt(m.d); if (m.f === 'win') win(); if (m.f === 'splash') splash(m.x, m.z); if (m.f === 'sink') { toast('🌊 GEMİ BATTI! Başlangıç adasına sürüklendiniz…'); me.onShip = true; me.L.set(0, DECK, 0); } }
 let enemyT = 70, cannonCD = 0;
+// ----- FIRTINA: dalgalar büyür, yıldırım gemiyi delebilir, rüzgâr gemiyi sürükler -----
+let stormT = 200 + Math.random() * 100, stormOn = 0, boltT = 6;
+function simStorm(dt) {
+  stormT -= dt;
+  if (stormT <= 0 && !stormOn) { stormOn = 60 + Math.random() * 40; stormT = 260 + Math.random() * 160; fx({ f: 'toast', s: '⛈ FIRTINA geliyor! Delikleri kapatmaya hazır olun, çapayı atmak iyi olabilir.' }); }
+  if (stormOn > 0) stormOn -= dt;
+  st.storm += ((stormOn > 0 ? 1 : 0) - st.storm) * Math.min(1, dt * .25);
+  if (st.storm > .6) { boltT -= dt; if (boltT <= 0) { boltT = 5 + Math.random() * 7; const hit = Math.random() < .35; fx({ f: 'bolt', hit }); if (hit) { addHole(); fx({ f: 'toast', s: '⚡ Yıldırım gemiye düştü! Yeni delik!' }); } } }
+  if (st.storm > .3 && !SH.anchor) { SH.x += Math.cos(SH.yaw) * st.storm * 1.2 * dt; SH.z -= Math.sin(SH.yaw) * st.storm * 1.2 * dt; }
+}
 function simHost(dt) {
+  simStorm(dt);
   // gemi
   const maxSp = 9 * (st.upg.motor ? 1.4 : 1);
   const target = SH.motor && !SH.anchor ? SH.throttle * maxSp : 0;
@@ -275,7 +286,7 @@ function interact() {
 // ===================== GÖRSELLER =====================
 const enemyMeshes = new Map(), egMeshes = new Map();
 function syncWorld(dt) {
-  shipG.position.set(SH.x, Math.sin(performance.now() / 900) * .15, SH.z); shipG.rotation.set(Math.sin(performance.now() / 1300) * .03, SH.yaw, Math.sin(performance.now() / 1100) * .04);
+  const rk = 1 + st.storm * 4; shipG.position.set(SH.x, Math.sin(performance.now() / 900) * .15 * rk, SH.z); shipG.rotation.set(Math.sin(performance.now() / 1300) * .03 * rk, SH.yaw, Math.sin(performance.now() / 1100) * .04 * rk);
   shipG.userData.waterL.position.y = DECK - 1.6 + SH.water * 1.7; shipG.userData.waterL.visible = SH.water > .02;
   shipG.userData.mlamp.material.color.setHex(SH.motor ? 0x30ff60 : 0xff3030); shipG.userData.alamp.material.color.setHex(SH.anchor ? 0x30ff60 : 0xff3030); shipG.userData.fire.visible = !!SH.cook && SH.motor; if (!atWheel) shipG.userData.wheel.rotation.z = -SH.steer * 1.5;
   while (holeMeshes.length < SH.holes.length) { const h = add(new THREE.CircleGeometry(.35, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0a1a2a }), 0, DECK + .08, 0, shipG); holeMeshes.push(h); }
@@ -290,6 +301,20 @@ const splashes = [];
 function splash(x, z) { const m = add(new THREE.CylinderGeometry(.5, 1.5, 4, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 }), x, 1, z); splashes.push({ m, t: 0 }); }
 function boom() { tone(80, .4, 'sawtooth', .2); }
 function swoosh() { tone(300, .1, 'triangle', .1); }
+
+// ----- fırtına görselleri -----
+let boltFx = 0; const fogC0 = new THREE.Color(0xa8d8f0), fogC1 = new THREE.Color(0x3a4450);
+const RN = 1200, rainPos = new Float32Array(RN * 3); for (let i = 0; i < RN; i++) rainPos.set([(Math.random() - .5) * 40, Math.random() * 25, (Math.random() - .5) * 40], i * 3);
+const rain = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(rainPos, 3)), new THREE.PointsMaterial({ color: 0xbcd0e0, size: .08, transparent: true, opacity: 0, depthWrite: false })); rain.frustumCulled = false; scene.add(rain);
+function stormVis(dt) {
+  const s = st.storm; seaU.amp.value = 1 + s * 2.2;
+  scene.fog.color.copy(fogC0).lerp(fogC1, s); scene.fog.far = 420 - s * 300; scene.fog.near = 90 - s * 70; sky.visible = s < .5; scene.background = scene.fog.color;
+  boltFx = Math.max(0, boltFx - dt * 3); hemi.intensity = 1 - s * .55 + boltFx * 3; sun.intensity = 2.2 * (1 - s * .8) + boltFx * 4;
+  if (boltFx > .95) { thunder(); }
+  rain.material.opacity = s * .7; rain.visible = s > .02;
+  if (rain.visible) { rain.position.set(camera.position.x, camera.position.y - 8, camera.position.z); for (let i = 0; i < RN; i++) { rainPos[i * 3 + 1] -= dt * 22; rainPos[i * 3] -= dt * 4; if (rainPos[i * 3 + 1] < 0) { rainPos[i * 3 + 1] = 25; rainPos[i * 3] = (Math.random() - .5) * 40; } } rain.geometry.attributes.position.needsUpdate = true; }
+}
+function thunder() { try { const A = window.__thAC = window.__thAC || new AudioContext(), n = A.createBufferSource(), b = A.createBuffer(1, A.sampleRate * 1.5, A.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / d.length * 4); n.buffer = b; const f = A.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 300; const g = A.createGain(); g.gain.value = .5; n.connect(f).connect(g).connect(A.destination); n.start(); } catch {} }
 
 // ===================== UI =====================
 let toastT; function toast(s) { $('toast').textContent = s; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2800); }
@@ -330,6 +355,7 @@ function loop() {
   sendT -= dt; if (sendT <= 0 && room) { sendT = 1 / 12; const w = camPos(); send({ t: 'p', id: room.id, n: P.name, c: P.color, x: +w.x.toFixed(2), y: +(w.y - 1.2).toFixed(2), z: +w.z.toFixed(2), r: +(me.yaw + Math.PI).toFixed(2), a: swingT > 0 ? 1 : 0, on: me.onShip, lx: +me.L.x.toFixed(2), lz: +me.L.z.toFixed(2) }); }
   syncWorld(dt); syncItems(); remotes.tick(dt);
   for (const s of splashes) { s.t += dt; s.m.scale.y = 1 + s.t * 2; s.m.material.opacity = Math.max(0, .8 - s.t); if (s.t > 1) scene.remove(s.m); }
+  stormVis(dt);
   seaU.t.value += dt; sea.position.x = Math.round(camera.position.x / 20) * 20; sea.position.z = Math.round(camera.position.z / 20) * 20;
   sun.position.set(camera.position.x + 30, 60, camera.position.z + 20); sun.target.position.copy(camera.position);
   hudT -= dt; if (hudT <= 0) { hudT = .2; hud(); }
@@ -337,4 +363,4 @@ function loop() {
 }
 setTimeout(() => $('flash').classList.remove('on'), 300);
 loop();
-window.DBG = { SH, st, me, act, get room() { return room; } };
+window.DBG = { storm: () => { stormT = 0; },  SH, st, me, act, get room() { return room; } };

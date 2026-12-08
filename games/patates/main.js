@@ -147,6 +147,10 @@ function newPotato() {
   if (potato) scene.remove(potato);
   pot = { peel: 0, waste: 0, t0: performance.now(), seed: Math.random() * 100 | 0, done: false, spin: 0 };
   grid.fill(0); drawSkin(pot.seed);
+  // gözler (oyulması gereken koyu noktalar) ve ara sıra çürük patates
+  pot.eyes = Array.from({ length: 2 + (Math.random() * 3 | 0) }, () => ({ i: Math.random() * GW | 0, j: 6 + (Math.random() * (GH - 12) | 0), hp: 2 }));
+  pot.rot = ME.peeled > 6 && Math.random() < .12;
+  if (pot.rot) for (let k = 0; k < 7; k++) { const a = Math.random() * SKIN, b = 30 + Math.random() * (SKH - 60), r = 18 + Math.random() * 26; const g = sx.createRadialGradient(a, b, 0, a, b, r); g.addColorStop(0, 'rgba(20,30,10,.95)'); g.addColorStop(.7, 'rgba(60,70,20,.6)'); g.addColorStop(1, 'rgba(60,70,20,0)'); sx.fillStyle = g; sx.fillRect(a - r, b - r, r * 2, r * 2); }
   const geo = new THREE.SphereGeometry(.1, 64, 40), p = geo.attributes.position, s = pot.seed;
   const ax = .9 + noise(s, 1) * .5, az = .7 + noise(s, 2) * .25;
   for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i); const n = 1 + (noise(Math.round(v.x * 80) + s, Math.round(v.y * 80 + v.z * 40)) - .5) * .05 + Math.sin(v.x * 30 + s) * Math.cos(v.z * 25) * .04; v.multiplyScalar(n); v.x *= ax * 1.25; v.z *= az; p.setXYZ(i, v.x, v.y, v.z); }
@@ -156,9 +160,13 @@ function newPotato() {
   scene.add(potato); potato.scale.setScalar(.01); pot.grow = 0;
   if (sk('uc')) { for (let j = 0; j < GH; j++) if (j < 4 || j >= GH - 4) for (let i = 0; i < GW; i++) paintCell(i, j); recalc(); }
 }
+function drawEyes() {
+  for (const e of pot.eyes || []) { const x = (e.i + .5) * SKIN / GW, y = (e.j + .5) * SKH / GH; if (e.hp > 0) { if (grid[e.j * GW + e.i] < 1) continue; sx.fillStyle = e.hp > 1 ? '#3a2208' : '#6a4a20'; sx.beginPath(); sx.ellipse(x, y, 6, 4, 0, 0, 7); sx.fill(); if (sk('goz')) { sx.strokeStyle = '#ff4a2a'; sx.lineWidth = 2; sx.stroke(); } } else { sx.fillStyle = '#e8c878'; sx.beginPath(); sx.ellipse(x, y, 7, 5, 0, 0, 7); sx.fill(); sx.strokeStyle = '#c8a050'; sx.lineWidth = 1.5; sx.stroke(); } }
+}
 function paintCell(i, j) { const k = j * GW + i; if (grid[k] < 1) { grid[k] = 1; sx.fillStyle = fleshPat; sx.fillRect(i * SKIN / GW, j * SKH / GH, SKIN / GW + 1, SKH / GH + 1); } }
 function recalc() { let s = 0; for (let k = 0; k < grid.length; k++) s += grid[k] * gridW[k]; pot.peel = s / gridTot; skinTex.needsUpdate = true; }
 function peelAt(uv, r) {
+  const wasPeeled = (pot.eyes || []).map(e => grid[e.j * GW + e.i] >= 1);
   const lat = Math.max(.15, Math.sin(uv.y * Math.PI)), ru = r / lat / (2 * Math.PI) * 1.2, rv = r / Math.PI * 1.2;
   let over = 0, fresh = 0;
   const cx = uv.x * SKIN, cy = (1 - uv.y) * SKH, rx = ru * SKIN, ry = rv * SKH;
@@ -167,7 +175,8 @@ function peelAt(uv, r) {
   if (cx + rx > SKIN) { sx.fillStyle = fleshPat; sx.beginPath(); sx.ellipse(cx - SKIN, cy, rx, ry, 0, 0, 7); sx.fill(); }
   const gi = uv.x * GW, gj = (1 - uv.y) * GH, gr = ru * GW, gq = rv * GH;
   for (let j = Math.floor(gj - gq); j <= Math.ceil(gj + gq); j++) { if (j < 0 || j >= GH) continue; for (let ii = Math.floor(gi - gr); ii <= Math.ceil(gi + gr); ii++) { const i = (ii + GW) % GW, d = ((ii + .5 - gi) / gr) ** 2 + ((j + .5 - gj) / gq) ** 2; if (d > 1) continue; const k = j * GW + i; if (grid[k] >= 1) over++; else { grid[k] = 1; fresh++; } } }
-  recalc(); return { over, fresh };
+  (pot.eyes || []).forEach((e, n) => { if (e.hp <= 0 || !wasPeeled[n]) return; let du = Math.abs(e.i + .5 - gi); du = Math.min(du, GW - du); if ((du / gr) ** 2 + ((e.j + .5 - gj) / gq) ** 2 <= 1.3) { e.hp--; if (!e.hp) { beep(900, .04); toast('👁 Göz oyuldu'); } } });
+  drawEyes(); recalc(); return { over, fresh };
 }
 
 // ===================== DURUM + AĞ =====================
@@ -245,6 +254,13 @@ function clickScene() { ray.setFromCamera(mouse, camera); const h = ray.intersec
 
 // ===================== BİTİR =====================
 let streak = 0, lastFinish = 0;
+function trash() {
+  if (!potato || pot.done || pot.grow < 1) return;
+  pot.done = true; const p = potato; potato = null; scene.remove(p);
+  if (pot.rot) { act({ a: 'pot', v: .4, n: P.name }); toast('🗑 Çürük patates ayıklandı (+0.40 ₽)'); beep(400, .08); }
+  else toast('🗑 Sağlam bir patatesi çöpe attın… Pavel bunu görmesin.');
+  setTimeout(newPotato, 400);
+}
 function finish() {
   if (!potato || pot.done) return;
   if (pot.peel < (sk('hiz') ? .85 : .9)) return toast(`Daha soyulmadı (%${(pot.peel * 100) | 0}) — en az %90`);
@@ -252,7 +268,10 @@ function finish() {
   const secs = (performance.now() - pot.t0) / 1000;
   streak = performance.now() - lastFinish < 40000 ? streak + 1 : 0; lastFinish = performance.now();
   const q = Math.max(.3, 1 - pot.waste), bloody = cuts.length > 0 ? .5 : 1;
-  const v = PAY * q * bloody * (1 + Math.min(streak, 10) * .05 * (1 + sk('seri'))) * (secs < 20 ? 1.15 : 1);
+  const eyesLeft = (pot.eyes || []).filter(e => e.hp > 0).length, eyeQ = Math.max(.2, 1 - eyesLeft * .2);
+  if (pot.rot) { toast('🤢 Çürük patatesi soydun! Kimse almaz. (Çürükleri 🗑 ile at)'); pot.done = true; const p = potato; pot.fly = { p, t: 0, from: p.position.clone() }; potato = null; setTimeout(newPotato, 500); return; }
+  if (eyesLeft) toast(`👁 ${eyesLeft} göz oyulmadan kaldı: ödeme -%${eyesLeft * 20}. Soyulmuş yerdeki gözün üstünden tekrar geç.`);
+  const v = eyeQ * PAY * q * bloody * (1 + Math.min(streak, 10) * .05 * (1 + sk('seri'))) * (secs < 20 ? 1.15 : 1);
   act({ a: 'pot', v, n: P.name });
   ME.peeled++; ME.prog++;
   if (ME.prog >= LV(ME.lvl)) { ME.prog = 0; ME.lvl++; ME.sp++; toast(`RÜTBE ${ME.lvl}! Yetenek puanı kazandın ⭐`); chime(); }
@@ -309,7 +328,7 @@ function skillUI() {
   $('mbody').querySelectorAll('[data-s]').forEach(b => b.onclick = () => { ME.skills[b.dataset.s] = sk(b.dataset.s) + 1; ME.sp--; saveMe(); skillUI(); chime(); });
   $('x').onclick = closeModal;
 }
-$('shopbtn').onclick = openShop; $('skillbtn').onclick = skillUI; $('mailbtn').onclick = openMail; $('donebtn').onclick = finish;
+$('shopbtn').onclick = openShop; $('skillbtn').onclick = skillUI; $('mailbtn').onclick = openMail; $('donebtn').onclick = finish; $('trashbtn').onclick = trash; addEventListener('keydown', e => { if (e.code === 'KeyR' && !modalOpen()) trash(); });
 $('sweepbtn').onclick = sweep;
 $('blobby').onclick = () => { saveMe(); $('flash').classList.add('on'); setTimeout(() => location.href = '../../index.html' + qs(P, { from: 'patates' }), 450); };
 

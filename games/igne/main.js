@@ -101,6 +101,10 @@ let nseed = [...('igne' + P.room)].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0
 const nr = () => (nseed = (nseed * 16807) % 2147483647) / 2147483647 + .5 % 1;
 const NEEDLES = Array.from({ length: 6 }, (_, i) => { const a = Math.abs(nr()) * 6.283, d = 3 + Math.abs(nr() % 1) * 15, x = Math.cos(a) * d, z = Math.sin(a) * d; return { i, x, z, y: Math.max(.5, pileH(x, z) * (.15 + Math.abs(nr() % 1) * .7)) }; });
 
+// Samanın içine gömülü eşyalar: kazdıkça açığa çıkar, para kazandırır
+const TREASURE = [['🪙', 'Eski bozuk para', 15], ['👢', 'Lastik çizme', 5], ['🔑', 'Paslı anahtar', 25], ['⌚', 'Cep saati', 120], ['💍', 'Yüzük', 300], ['🧸', 'Oyuncak ayı', 40], ['📦', 'Hazine sandığı', 800]];
+const TREAS = Array.from({ length: 30 }, (_, i) => { const a = Math.abs(nr()) * 6.283, d = 2 + Math.abs(nr() % 1) * 17, x = Math.cos(a) * d, z = Math.sin(a) * d, r = Math.abs(nr() % 1); const k = r < .3 ? 0 : r < .5 ? 1 : r < .65 ? 2 : r < .8 ? 5 : r < .9 ? 3 : r < .97 ? 4 : 6; return { i, k, x, z, y: Math.max(.3, pileH(x, z) * (.1 + Math.abs(nr() % 1) * .8)) }; });
+
 // ===================== DÜKKÂN + SATIŞ =====================
 const SELL = new THREE.Vector3(0, 0, 30);
 { const g = new THREE.Group(); g.position.copy(SELL); scene.add(g);
@@ -145,6 +149,7 @@ function hostAct(m, from) {
   else if (m.a === 'build') { const d = BD[m.tip]; const c = m.tip === 'bant' ? Math.ceil(Math.hypot(m.x2 - m.x, m.z2 - m.z)) : d.fiyat; if (st.para < c) return fx({ f: 'toast', s: 'Yetersiz para', to: from }); st.para -= c; blds.push({ id: nid(), tip: m.tip, x: m.x, z: m.z, x2: m.x2, z2: m.z2, rot: m.rot || 0, q: 0, prog: 0 }); send({ t: 'bl', b: blds }); syncB(); }
   else if (m.a === 'rm') { const b = blds.find(b => b.id === m.id); if (b) { st.para += (b.tip === 'bant' ? Math.hypot(b.x2 - b.x, b.z2 - b.z) : BD[b.tip].fiyat) * .5; blds = blds.filter(x => x !== b); send({ t: 'bl', b: blds }); syncB(); } }
   else if (m.a === 'needle') foundNeedle(m.i);
+  else if (m.a === 'treasure') { st.found = st.found || []; if (!st.found.includes(m.i)) { st.found.push(m.i); const [ic, ad, v] = TREASURE[TREAS[m.i].k]; st.para += v; st.kazanc += v; fx({ f: 'toast', s: `${ic} Samandan ${ad} çıktı! +$${v}` }); pushS(); } }
   pushS();
 }
 function foundNeedle(i) { if (nb(i)) return; st.needles.push(i); fx({ f: 'toast', s: `🪡 ${i + 1}. İĞNE BULUNDU! ${NEEDLE_FX[i]}` }); pushS(); }
@@ -234,7 +239,8 @@ function simAgents(dt) {
     }
   }
 }
-function checkNeedles() { for (const n of NEEDLES) if (!nb(n.i) && pileH(n.x, n.z) < n.y - .2 && !n.sent) { n.sent = true; act({ a: 'needle', i: n.i }); } }
+function checkNeedles() { for (const t of TREAS) if (!t.sent && !(st.found || []).includes(t.i) && pileH(t.x, t.z) < t.y - .1) { t.sent = true; act({ a: 'treasure', i: t.i }); }
+  for (const n of NEEDLES) if (!nb(n.i) && pileH(n.x, n.z) < n.y - .2 && !n.sent) { n.sent = true; act({ a: 'needle', i: n.i }); } }
 
 // ===================== OYUNCU =====================
 const input = new Input(canvas, [{ act: 'mouse', label: 'KAZ', size: 92, right: 24, bottom: 130 }, { act: 'jump', label: 'ZIPLA', size: 66, right: 126, bottom: 28 }, { act: 'key_KeyE', label: 'E', size: 62, right: 24, bottom: 34 }, { act: 'key_KeyQ', label: 'Q', size: 62, right: 126, bottom: 108 }]);
@@ -333,8 +339,11 @@ function hud() {
   cabSlots.forEach((s, i) => s && s.material.color.setHex(nb(i) ? 0xffd34a : 0x222222));
   const d = ME.tool && NEEDLES.filter(n => !nb(n.i)).map(n => Math.hypot(n.x - pl.p.x, n.z - pl.p.z))[0];
   $('det').textContent = ME.tools.length >= 4 && d !== undefined ? `📡 ${d < 4 ? 'BİİİP!' : d < 10 ? 'bip bip' : 'bip…'}` : '';
+  detD = ME.tools.length >= 4 ? Math.min(...NEEDLES.filter(n => !nb(n.i)).map(n => Math.hypot(n.x - pl.p.x, n.y - pl.p.y, n.z - pl.p.z)), 99) : 99;
   if (curVol / totalVol < .002 && !st.bitti) { st.bitti = true; toast('🎉 SAMANLIK BİTTİ! Bütün iğneler bulundu mu?'); }
 }
+// Dedektör sesi: iğneye yaklaştıkça hızlanır (Kürek ve üstü aletlerde)
+let detD = 99, detT = 0; setInterval(() => { if (detD > 25 || !AC) return; detT += .1; const gap = .15 + detD / 25 * 1.6; if (detT >= gap) { detT = 0; const o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.value = detD < 4 ? 1400 : 950; g.gain.setValueAtTime(.04, AC.currentTime); g.gain.exponentialRampToValueAtTime(.001, AC.currentTime + .06); o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + .07); } }, 100);
 let AC = null; addEventListener('pointerdown', () => { if (!AC) try { AC = new AudioContext(); } catch {} });
 function chime() { if (!AC) return; const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(.1, AC.currentTime); g.gain.exponentialRampToValueAtTime(.001, AC.currentTime + .3); o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + .3); }
 

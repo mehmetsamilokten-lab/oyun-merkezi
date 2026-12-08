@@ -32,3 +32,4 @@ aside{background:linear-gradient(#24324a,#1a2335);padding:10px;overflow:auto;bor
 #plate{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);touch-action:none;cursor:crosshair;filter:drop-shadow(0 14px 20px rgba(0,0,0,.45))}
 @media (max-width:900px){#app{grid-template-columns:190px 1fr 190px}.money b{font-size:22px}.row{font-size:12px;padding:7px}}
 @media (max-width:640px){#app{grid-template-columns:1fr;grid-template-rows:auto 1fr auto}#left,#right{max-height:24vh}}
+.gift{background:#2a4a7a;border:0;border-radius:6px;padding:1px 6px;cursor:pointer;font-size:12px}

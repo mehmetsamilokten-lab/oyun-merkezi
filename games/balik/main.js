@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Input } from '../../shared/input.js';
 import { makeAvatar } from '../../shared/avatar.js';
 import { createRoom, Remotes, params, qs } from '../../shared/net.js';
+import { toast, hint, tone, chime } from '../../shared/kit.js';
 
 // ===================== İÇERİK =====================
 const FISH = [
@@ -233,14 +234,10 @@ function roulette() {
   const play = c => { const b = Math.max(1, Math.floor(+$('bet').value || 0)); if (b > st.para) return $('rres').textContent = 'Kasada o kadar para yok'; const n = Math.random() * 37 | 0, col = n === 0 ? 'y' : n % 2 ? 'r' : 'k'; const win = col === c ? (c === 'y' ? b * 13 : b) : -b; act({ a: 'earn', v: win }); if (isHost()) {} $('rres').innerHTML = `Top <b>${n}</b> (${{ r: 'kırmızı', k: 'siyah', y: 'YEŞİL' }[col]}) · ${win > 0 ? '🎉 +$' + win : '💸 -$' + b}`; tone(win > 0 ? 880 : 200, .3); };
   $('r').onclick = () => play('r'); $('k').onclick = () => play('k'); $('y').onclick = () => play('y'); $('mx').onclick = closeM;
 }
-let toastT; function toast(s) { $('toast').textContent = s; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2800); }
-let lastHint = ''; function hint(s) { if (s === lastHint) return; lastHint = s; $('prompt').textContent = s; $('prompt').classList.toggle('on', !!s); }
 function modal(h) { $('mbody').innerHTML = h; $('modal').classList.remove('hidden'); input.blocked = true; document.exitPointerLock?.(); }
 function closeM() { $('modal').classList.add('hidden'); input.blocked = false; if (!touch) canvas.requestPointerLock?.(); }
 $('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeM(); });
 $('blobby').onclick = () => { saveMe(); $('flash').classList.add('on'); setTimeout(() => location.href = '../../index.html' + qs(P, { from: 'balik' }), 400); };
-let AC; function tone(f, d, type = 'sine', v = .1) { try { AC = AC || new AudioContext(); const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, AC.currentTime); g.gain.exponentialRampToValueAtTime(.001, AC.currentTime + d); o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + d); } catch {} }
-const chime = () => { tone(660, .2, 'triangle'); setTimeout(() => tone(990, .25, 'triangle'), 90); };
 canvas.addEventListener('mousedown', e => { if (e.button === 0 && (input.locked || touch)) input.pressed.mouse_click = true; });
 
 // ===================== GÖRSEL SENKRON =====================
