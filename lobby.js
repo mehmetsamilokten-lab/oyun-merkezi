@@ -9,6 +9,7 @@ import { Input, TPController } from './shared/input.js';
 import { makeAvatar } from './shared/avatar.js';
 import { createRoom, Remotes, params, saveProfile, qs } from './shared/net.js';
 import { goalPct } from './shared/kit.js';
+import { setupFun } from './lobby-fun.js';
 
 // ---------- Ölçüler ----------
 const R = 22, H = 16, CW = 16, Z0 = -Math.sqrt(R * R - (CW / 2) ** 2);
@@ -286,7 +287,7 @@ GAMES.forEach((G, i) => {
 
 // ---------- Oyuncu ----------
 const P = params();
-const input = new Input(canvas, [{ act: 'jump', label: 'ZIPLA', size: 86 }]);
+const input = new Input(canvas, [{ act: 'jump', label: 'ZIPLA', size: 86 }, { act: 'key_KeyE', label: 'E', size: 70, right: 130, bottom: 30 }, { act: 'key_KeyQ', label: 'DRON', size: 56, right: 30, bottom: 130 }]);
 input.blocked = true;
 let me = null, ctrl = null;
 function collide(p) {
@@ -312,7 +313,7 @@ function startNet() {
     onStatus: s => toast(s),
     onMessage: (from, m) => {
       if (room.isHost) room.relay(from, m);
-      if (m.t === 'p') remotes.upd(m); else if (m.t === 'bye') remotes.del(m.id);
+      if (m.t === 'p') remotes.upd(m); else if (m.t === 'bye') remotes.del(m.id); else fun?.onMsg(m);
     },
     onLeave: id => { remotes.del(id); room.send({ t: 'bye', id }); },
     onHostLost: () => toast('Oda sahibi çıktı, yeniden bağlanılıyor…'),
@@ -373,12 +374,14 @@ function teleport(d) {
 addEventListener('pageshow', e => { if (e.persisted) { leaving = false; input.blocked = false; document.getElementById('flash').classList.remove('on'); } });
 
 // ---------- Döngü ----------
+const fun = setupFun({ scene, getMe: () => me, input, toast: s => toast(s), room: () => room, P, FR, audio: () => { audio(); return AC; } });
+let droneBusy = false;
 const clock = new THREE.Clock(); let sendT = 0, lastHint = '';
 function loop() {
   requestAnimationFrame(loop);
   const dt = Math.min(clock.getDelta(), 0.05); U.t.value += dt;
   holo.rotation.y += dt * 0.3; rings.forEach((r, i) => r.rotation.z += dt * (i % 2 ? -0.4 : 0.6)); gem.rotation.y += dt * 0.8; gem.rotation.x += dt * 0.3;
-  drones.forEach(d => { d.a += dt * d.s; const x = Math.sin(d.a) * d.r, z = Math.cos(d.a * 1.3) * d.r * 0.8; d.g.position.set(x, d.y + Math.sin(d.a * 3) * 0.6, z); d.g.rotation.y += dt; });
+  drones.forEach((d, i) => { if (i === 0 && droneBusy) return; d.a += dt * d.s; const x = Math.sin(d.a) * d.r, z = Math.cos(d.a * 1.3) * d.r * 0.8; d.g.position.set(x, d.y + Math.sin(d.a * 3) * 0.6, z); d.g.rotation.y += dt; });
   if (me && ctrl) {
     input.update();
     const sp = ctrl.update(dt, me); me.animate(dt, sp, false);
@@ -391,6 +394,7 @@ function loop() {
       hint = d.G.hazir ? `➜ Kapıdan geç: ${d.G.ad}` : `${d.G.ad} · YAKINDA`;
       if (d.G.hazir && dz < 2.3 && Math.abs(me.position.x) > CW / 2 - 1.25) teleport(d);
     }
+    { const f = fun.tick(dt, drones); droneBusy = f.droneBusy; if (!hint) hint = f.hint; }
     if (hint !== lastHint) { hintEl.textContent = hint; hintEl.classList.toggle('on', !!hint); lastHint = hint; }
     sendT -= dt;
     if (room && sendT <= 0) { sendT = 1 / 12; room.send({ t: 'p', id: room.id, n: P.name, c: P.color, x: +me.position.x.toFixed(2), y: +me.position.y.toFixed(2), z: +me.position.z.toFixed(2), r: +me.rotation.y.toFixed(2), a: 0 }); }
