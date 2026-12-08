@@ -3,13 +3,14 @@ import { Input, TPController } from '../../shared/input.js';
 import { makeAvatar } from '../../shared/avatar.js';
 import { createRoom, Remotes, params, qs } from '../../shared/net.js';
 import { setupKit } from '../../shared/kit.js';
+import { makeGfx } from '../../shared/gfx.js';
 
 // ===================== ŞEHİR VERİSİ =====================
-const B = 40, R = 12, N = 5, CITY = N * B + (N + 1) * R; // blok, yol, blok sayısı
+const B = 40, R = 12, N = 8, CITY = N * B + (N + 1) * R; // blok, yol, blok sayısı
 const ORG = -CITY / 2;
 const blockXY = (i, j) => [ORG + R + i * (B + R) + B / 2, ORG + R + j * (B + R) + B / 2];
 const SPECIAL = { // [i,j]: tip
-  '0,0': 'hapis', '2,2': 'motel', '1,2': 'kafe', '3,1': 'market', '3,3': 'kuyumcu', '2,0': 'banka', '0,3': 'villa', '1,4': 'villa', '0,1': 'karapazar', '4,2': 'kiralama', '4,0': 'polis', '3,4': 'villa', '1,0': 'benzinlik',
+  '0,0': 'hapis', '2,2': 'motel', '1,2': 'kafe', '3,1': 'market', '3,3': 'kuyumcu', '2,0': 'banka', '0,3': 'villa', '1,4': 'villa', '0,1': 'karapazar', '4,2': 'kiralama', '4,0': 'polis', '3,4': 'villa', '1,0': 'benzinlik', '5,1': 'market', '6,3': 'kafe', '5,5': 'kuyumcu', '7,6': 'banka', '6,6': 'villa', '2,6': 'villa', '4,7': 'villa', '7,1': 'benzinlik', '0,6': 'villa', '6,0': 'market', '3,6': 'kafe',
 };
 const TARGETS = {
   kafe: { ad: 'Kafe', lv: 1, loot: [[120, 4], [80, 3]], alarm: .5, renk: 0xe04a5a },
@@ -37,7 +38,7 @@ const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.2 : 1.5)); renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8fd0ff); scene.fog = new THREE.Fog(0xbfe6ff, 120, 380);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8fd0ff); scene.fog = new THREE.Fog(0xbfe6ff, 140, 520);
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .1, 1000);
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 const add = (g, m, x = 0, y = 0, z = 0, p = scene) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
@@ -253,6 +254,7 @@ let AC; function chime() { try { AC = AC || new AudioContext(); [660, 990].forEa
 function siren() { try { AC = AC || new AudioContext(); const o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.setValueAtTime(700, AC.currentTime); for (let i = 0; i < 6; i++) o.frequency.setValueAtTime(i % 2 ? 950 : 700, AC.currentTime + i * .25); g.gain.value = .03; o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + 1.5); } catch {} }
 
 // ===================== DÖNGÜ =====================
+const gfx = makeGfx(renderer, scene, camera, { env: .45, bloom: [.2, .4, .95], grade: { sat: 1.12, con: 1.08 } });
 const clock = new THREE.Clock(); let sendT = 0, hudT = 0, hostT = 0;
 if (!ME.role) chooseRole(); else spawnAt(ME.role === 'polis' ? 'polis' : 'motel');
 function loop() {
@@ -272,7 +274,7 @@ function loop() {
   syncCops(); remotes.tick(dt);
   sun.position.set(pl.position.x + 30, 60, pl.position.z + 20); sun.target.position.copy(pl.position);
   hudT -= dt; if (hudT <= 0) { hudT = .2; hud(); }
-  renderer.render(scene, camera);
+  gfx.render();
 }
 setTimeout(() => $('flash').classList.remove('on'), 300);
 loop();

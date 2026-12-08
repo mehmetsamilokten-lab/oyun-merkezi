@@ -10,6 +10,7 @@ import { WORLD, PRICE, TOOLS, UPG, BUILD, VEH, FLAGS, SOZLESME } from './data.js
 import * as Wd from './world.js';
 import { capsuleMesh, toolView, buildingMesh, beltMats, beltY, vehicleMesh, rocketFx } from './models.js';
 import { setupKit } from '../../shared/kit.js';
+import { makeGfx } from '../../shared/gfx.js';
 const { heightAt, brush, dirt, stat, STATIONS, dustTex, texDirty } = Wd;
 const S = WORLD.S;
 const BD = Object.fromEntries(BUILD.map(b => [b.id, b])), VD = Object.fromEntries(VEH.map(v => [v.id, v]));
@@ -234,7 +235,7 @@ function simAgents(dt) {
 }
 
 // ================= KAYIT =================
-const SAVE = 'ay2-kayit-' + P.room;
+const SAVE = 'ay3-kayit-' + P.room;
 const toB64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
 const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 function save() { if (!isHost() || !ready) return; try { localStorage.setItem(SAVE, JSON.stringify({ st, d: toB64(Wd.rle(dirt)), blds, caps, vehs: vehs.map(v => ({ ...v, drv: null })), nextId })); } catch (e) { console.warn('kayıt', e); } }
@@ -478,6 +479,7 @@ addEventListener('pointerdown', initAudio); addEventListener('keydown', e => { i
 function chime() { if (!AC) return; [880, 1320].forEach((fr, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = fr; g.gain.setValueAtTime(.1, AC.currentTime + i * .07); g.gain.exponentialRampToValueAtTime(.001, AC.currentTime + i * .07 + .35); o.connect(g).connect(AC.destination); o.start(AC.currentTime + i * .07); o.stop(AC.currentTime + i * .07 + .4); }); }
 
 // ================= DÖNGÜ =================
+const gfx = makeGfx(renderer, scene, camera, { composer, grade: { vig: .45, con: 1.08, sat: 1.05 } });
 const clock = new THREE.Clock(); let sendT = 0, bT = 0, uiT = 0, saveT = 10, texT = 0, hostT = 0, beltOff = 0;
 setViewTool();
 function loop() {
@@ -543,7 +545,7 @@ function loop() {
   if (scrubG) scrubG.gain.value += ((((input.held.mouse && !pl.veh && tool().tip !== 'cekic') || (pl.veh && Math.abs(vc.sp) > .3)) && !input.blocked ? .06 : 0) - scrubG.gain.value) * Math.min(1, dt * 10);
   texT -= dt; if (texT <= 0 && texDirty.v) { texT = .08; dustTex.needsUpdate = true; texDirty.v = false; }
   uiT -= dt; if (uiT <= 0) { uiT = .3; refreshHUD(); }
-  composer.render();
+  gfx.render();
 }
 setTimeout(() => $('flash').classList.remove('on'), 300);
 loop();

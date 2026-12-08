@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createRoom, params, qs } from '../../shared/net.js';
 import { setupKit } from '../../shared/kit.js';
+import { makeGfx } from '../../shared/gfx.js';
 
 // ===================== DENGE =====================
 const PILE = 600;                    // ekipçe soyulacak patates
@@ -351,6 +352,7 @@ function beep(f, d) { if (!AC) return; const o = AC.createOscillator(), g = AC.c
 function chime() { beep(660, .2); setTimeout(() => beep(990, .25), 90); }
 
 // ===================== DÖNGÜ =====================
+const gfx = makeGfx(renderer, scene, camera, { composer, env: .35, grade: { vig: .55, sat: 1.05, warm: .04 } });
 const clock = new THREE.Clock(); let mT = 0, sT = 0, saveT = 5, flick = 0;
 newPotato(); hud(); story();
 function loop() {
@@ -374,7 +376,7 @@ function loop() {
   if (isHost()) { sT -= dt; if (sT <= 0) { sT = .5; push(); } saveT -= dt; if (saveT <= 0) { saveT = 5; try { localStorage.setItem(SAVE, JSON.stringify(st)); } catch {} } }
   if (st.kalan <= 0 && !ME.ending && !modalOpen()) ending();
   motes.rotation.y += dt * .01; camera.position.x = Math.sin(performance.now() / 4000) * .01;
-  composer.render();
+  gfx.render();
 }
 // fırtına şalteri: lambaya tıkla
 canvas.addEventListener('dblclick', () => { if (st.firtina) { act({ a: 'storm', v: false }); toast('Şalter kaldırıldı! Işıklar geldi.'); } });

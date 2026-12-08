@@ -7,6 +7,7 @@ import { Input } from '../../shared/input.js';
 import { makeAvatar } from '../../shared/avatar.js';
 import { createRoom, Remotes, params, qs } from '../../shared/net.js';
 import { setupKit } from '../../shared/kit.js';
+import { makeGfx } from '../../shared/gfx.js';
 
 // ===================== DENGE =====================
 const PER_M3 = 1000, PRICE = .02;           // 1 m³ = 1000 saman, saman başı $
@@ -61,12 +62,12 @@ scene.add(new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.Shader
   void main(){ vec3 c=mix(vec3(.75,.86,.97),vec3(.25,.5,.9),clamp(v.y*1.6,0.,1.)); vec2 p=v.xz/(v.y+.25)*2.; float cl=n(p)*.5+n(p*2.)*.3+n(p*4.)*.2; cl=smoothstep(.55,.8,cl)*smoothstep(.0,.2,v.y); gl_FragColor=vec4(mix(c,vec3(1.),cl),1.);}` })));
 scene.add(new THREE.HemisphereLight(0xdceeff, 0x8a6a3a, .9));
 const sun = new THREE.DirectionalLight(0xfff3dd, 2.4); sun.position.set(40, 70, 25); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 200 }); sun.shadow.bias = -.0005; scene.add(sun);
+Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 260 }); sun.position.set(60, 110, 40); sun.shadow.bias = -.0005; scene.add(sun);
 // zemin (kum)
 const sand = ctex(256, 256, (x, w, h) => { x.fillStyle = '#c9b48a'; x.fillRect(0, 0, w, h); for (let i = 0; i < 5000; i++) { x.fillStyle = `rgba(${90 + hash(i, 1) * 80},${70 + hash(i, 2) * 60},40,${hash(i, 3) * .25})`; x.fillRect(hash(i, 4) * w, hash(i, 5) * h, 2, 2); } }, [60, 60]);
 add(new THREE.PlaneGeometry(300, 300).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: sand, roughness: 1 }));
 // sera (kemerler + cam)
-const AR = 38;
+const AR = 58;
 { const ribM = new THREE.MeshStandardMaterial({ color: 0x3a3e44, metalness: .7, roughness: .4 });
   for (let z = -AR; z <= AR; z += 6) { const t = add(new THREE.TorusGeometry(AR, .18, 6, 64, Math.PI), ribM, 0, 0, z); t.castShadow = false; }
   for (let a = .15; a < Math.PI; a += .25) { const b = add(new THREE.CylinderGeometry(.1, .1, AR * 2, 6), ribM, Math.cos(a) * AR, Math.sin(a) * AR, 0); b.rotation.x = Math.PI / 2; b.castShadow = false; }
@@ -77,9 +78,9 @@ const AR = 38;
   for (const s of [-1, 1]) { const w = add(new THREE.BoxGeometry(AR * 2, 3, .3), new THREE.MeshStandardMaterial({ map: wood }), 0, 1.5, s * AR); }
 }
 // ===================== SAMAN DAĞI (yükseklik alanı) =====================
-const G = 112, SZ = 48, CELL = SZ / G;      // 48x48 m alan
+const G = 176, SZ = 80, CELL = SZ / G;      // 80x80 m alan (orijinaldeki gibi dev samanlık)
 const H = new Float32Array((G + 1) * (G + 1));
-function initPile() { for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) { const x = i * CELL - SZ / 2, z = j * CELL - SZ / 2, r = Math.hypot(x, z) / 21; H[j * (G + 1) + i] = r < 1 ? 26 * Math.pow(1 - r, 1.25) * (1 + (hash(i * .3 | 0, j * .3 | 0) - .5) * .04) + (1 - r) * Math.sin(x * .7) * Math.cos(z * .6) * .4 : 0; } }
+function initPile() { for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) { const x = i * CELL - SZ / 2, z = j * CELL - SZ / 2, r = Math.hypot(x, z) / 34; H[j * (G + 1) + i] = r < 1 ? 40 * Math.pow(1 - r, 1.25) * (1 + (hash(i * .3 | 0, j * .3 | 0) - .5) * .04) + (1 - r) * Math.sin(x * .7) * Math.cos(z * .6) * .4 : 0; } }
 initPile();
 let totalVol = 0; const volNow = () => { let s = 0; for (let k = 0; k < H.length; k++) s += H[k]; return s * CELL * CELL; };
 totalVol = volNow(); let curVol = totalVol;
@@ -100,14 +101,14 @@ function dig(x, z, r, amt) { // amt: metre derinlik; dönüş: m³
 // iğneler (rastgele ama odaya göre sabit)
 let nseed = [...('igne' + P.room)].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7);
 const nr = () => (nseed = (nseed * 16807) % 2147483647) / 2147483647 + .5 % 1;
-const NEEDLES = Array.from({ length: 6 }, (_, i) => { const a = Math.abs(nr()) * 6.283, d = 3 + Math.abs(nr() % 1) * 15, x = Math.cos(a) * d, z = Math.sin(a) * d; return { i, x, z, y: Math.max(.5, pileH(x, z) * (.15 + Math.abs(nr() % 1) * .7)) }; });
+const NEEDLES = Array.from({ length: 6 }, (_, i) => { const a = Math.abs(nr()) * 6.283, d = 4 + Math.abs(nr() % 1) * 25, x = Math.cos(a) * d, z = Math.sin(a) * d; return { i, x, z, y: Math.max(.5, pileH(x, z) * (.15 + Math.abs(nr() % 1) * .7)) }; });
 
 // Samanın içine gömülü eşyalar: kazdıkça açığa çıkar, para kazandırır
 const TREASURE = [['🪙', 'Eski bozuk para', 15], ['👢', 'Lastik çizme', 5], ['🔑', 'Paslı anahtar', 25], ['⌚', 'Cep saati', 120], ['💍', 'Yüzük', 300], ['🧸', 'Oyuncak ayı', 40], ['📦', 'Hazine sandığı', 800]];
-const TREAS = Array.from({ length: 30 }, (_, i) => { const a = Math.abs(nr()) * 6.283, d = 2 + Math.abs(nr() % 1) * 17, x = Math.cos(a) * d, z = Math.sin(a) * d, r = Math.abs(nr() % 1); const k = r < .3 ? 0 : r < .5 ? 1 : r < .65 ? 2 : r < .8 ? 5 : r < .9 ? 3 : r < .97 ? 4 : 6; return { i, k, x, z, y: Math.max(.3, pileH(x, z) * (.1 + Math.abs(nr() % 1) * .8)) }; });
+const TREAS = Array.from({ length: 45 }, (_, i) => { const a = Math.abs(nr()) * 6.283, d = 3 + Math.abs(nr() % 1) * 28, x = Math.cos(a) * d, z = Math.sin(a) * d, r = Math.abs(nr() % 1); const k = r < .3 ? 0 : r < .5 ? 1 : r < .65 ? 2 : r < .8 ? 5 : r < .9 ? 3 : r < .97 ? 4 : 6; return { i, k, x, z, y: Math.max(.3, pileH(x, z) * (.1 + Math.abs(nr() % 1) * .8)) }; });
 
 // ===================== DÜKKÂN + SATIŞ =====================
-const SELL = new THREE.Vector3(0, 0, 30);
+const SELL = new THREE.Vector3(0, 0, 46);
 { const g = new THREE.Group(); g.position.copy(SELL); scene.add(g);
   const red = new THREE.MeshStandardMaterial({ color: 0x9a2a1e, roughness: .7 }), wh = new THREE.MeshStandardMaterial({ color: 0xeeeeee });
   add(new THREE.BoxGeometry(8, 4, 4), red, 0, 2, 3, g); add(new THREE.ConeGeometry(6, 2, 4), new THREE.MeshStandardMaterial({ color: 0x4a3a2a }), 0, 5, 3, g).rotation.y = Math.PI / 4;
@@ -176,7 +177,7 @@ room = createRoom('igne-' + P.room, {
     else if (m.t === 'ag') agents = m.a;
   },
 });
-const SAVE = 'igne-oda-' + P.room;
+const SAVE = 'igne2-oda-' + P.room;
 function save() { if (!isHost()) return; try { localStorage.setItem(SAVE, JSON.stringify({ H: Array.from(H, v => +v.toFixed(2)), st, blds, items, nextId })); } catch {} }
 function load() { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (!s) return; H.set(s.H); curVol = volNow(); pileDirty = true; Object.assign(st, s.st); blds = s.blds; items = s.items; nextId = s.nextId; syncB(); } catch {} }
 addEventListener('beforeunload', () => { save(); saveMe(); });
@@ -245,7 +246,7 @@ function checkNeedles() { for (const t of TREAS) if (!t.sent && !(st.found || []
 
 // ===================== OYUNCU =====================
 const input = new Input(canvas, [{ act: 'mouse', label: 'KAZ', size: 92, right: 24, bottom: 130 }, { act: 'jump', label: 'ZIPLA', size: 66, right: 126, bottom: 28 }, { act: 'key_KeyE', label: 'E', size: 62, right: 24, bottom: 34 }, { act: 'key_KeyQ', label: 'Q', size: 62, right: 126, bottom: 108 }]);
-const pl = { p: new THREE.Vector3(0, 0, 26), yaw: 0, pitch: -.1, vy: 0, ground: true };
+const pl = { p: new THREE.Vector3(0, 0, 42), yaw: 0, pitch: -.1, vy: 0, ground: true };
 const groundH = (x, z) => pileH(x, z);
 const view = new THREE.Group(); camera.add(view); let viewObj = null;
 function setView() { if (viewObj) view.remove(viewObj); const t = tool(), g = new THREE.Group(); const skin = new THREE.MeshStandardMaterial({ color: 0xe0a87a }); add(new THREE.CapsuleGeometry(.05, .25, 4, 8), skin, .28, -.3, -.4, g).rotation.x = 1.3; if (t.id !== 'el') { const s = add(new THREE.CylinderGeometry(.02, .02, .9, 8), new THREE.MeshStandardMaterial({ color: t.id === 'oyuncak' ? 0xff4060 : 0x8a5a2a }), .25, -.3, -.7, g); s.rotation.x = 1.2; add(new THREE.BoxGeometry(.25 * (t.r / .6), .03, .3), t.id === 'dirgen' ? new THREE.MeshStandardMaterial({ color: 0xffd34a, metalness: .9, roughness: .2 }) : metal, .25, -.48, -1.1, g); } viewObj = g; view.add(g); g.traverse(o => { if (o.isMesh) o.castShadow = false; }); $('tool').textContent = t.ad; }
@@ -350,6 +351,7 @@ function chime() { if (!AC) return; const o = AC.createOscillator(), g = AC.crea
 
 // ===================== DÖNGÜ =====================
 let myDig = [], sendT = 0, hostT = 0, uiT = 0, pileT = 0, saveT = 8;
+const gfx = makeGfx(renderer, scene, camera, { composer, env: .3, grade: { sat: 1.1, warm: .03 } });
 const clock = new THREE.Clock();
 function loop() {
   requestAnimationFrame(loop); const dt = Math.min(clock.getDelta(), .05);
@@ -364,7 +366,7 @@ function loop() {
   const ag = new Map((isHost() ? blds.map(b => [b.id, b.tx, b.tz, b.on ? 1 : 0]) : agents).map(a => [a[0], a]));
   for (const [id, m] of bM) { const a = ag.get(id); if (!a) continue; if (m.userData.arm && a[1] !== undefined) { const ang = Math.atan2(a[1] - m.position.x, a[2] - m.position.z) - m.rotation.y; m.userData.arm.rotation.y += (ang - m.userData.arm.rotation.y) * .1; const t = performance.now() / 300; m.userData.a1.rotation.x = .3 + Math.sin(t) * .25; m.userData.a2.rotation.x = .6 + Math.sin(t + 1) * .3; } if (m.userData.drone && a[1] !== undefined) { const d = m.userData.drone; d.position.lerp({ x: a[1], y: pileH(a[1], a[2]) + 2.5 + Math.sin(performance.now() / 300) * .3, z: a[2] }, .03); } if (m.userData.lamp) m.userData.lamp.material.color.setHex(a[3] ? 0x7dff6a : 0xff3030).multiplyScalar(2); }
   uiT -= dt; if (uiT <= 0) { uiT = .25; hud(); }
-  composer.render();
+  gfx.render();
 }
 setTimeout(() => $('flash').classList.remove('on'), 300);
 loop();

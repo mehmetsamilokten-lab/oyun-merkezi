@@ -19,9 +19,11 @@ export function add(g, m, x = 0, y = 0, z = 0, p) { const o = new THREE.Mesh(g, 
 // ---------- istasyonlar ----------
 export const STATIONS = [
   { id: 'kuzey', ad: 'Kuzey Üssü (Ana)', x: 0, z: 0, r: BASE_R, ana: true },
-  { id: 'guney', ad: 'Güney İstasyonu', x: 0, z: 100, r: ST_R },
-  { id: 'dogu', ad: 'Doğu İstasyonu', x: 100, z: 0, r: ST_R },
-  { id: 'bati', ad: 'Batı İstasyonu', x: -100, z: 0, r: ST_R },
+  { id: 'guney', ad: 'Güney İstasyonu', x: 0, z: 200, r: ST_R },
+  { id: 'dogu', ad: 'Doğu İstasyonu', x: 200, z: 0, r: ST_R },
+  { id: 'bati', ad: 'Batı İstasyonu', x: -200, z: 0, r: ST_R },
+  { id: 'kd', ad: 'Krater İstasyonu', x: 170, z: -170, r: ST_R },
+  { id: 'gb', ad: 'Vadi İstasyonu', x: -170, z: 170, r: ST_R },
 ];
 const CR = []; for (let i = 0; i < 46; i++) { const r = 3 + rnd() ** 1.5 * 14, a = rnd() * 6.28, d = 20 + rnd() * 100; CR.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, r, d: r * 0.2 }); }
 export function heightAt(x, z) {
@@ -139,16 +141,16 @@ export function buildWorld(scene) {
         diffuseColor.rgb = mix(ground, dust, dm);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(.55,.98,dm);');
   };
-  W.ter = new THREE.Mesh(geo({ size: S, seg: 320 }), terMat); W.ter.receiveShadow = true; scene.add(W.ter);
+  W.ter = new THREE.Mesh(geo({ size: S, seg: 480 }), terMat); W.ter.receiveShadow = true; scene.add(W.ter);
   const outMat = new THREE.MeshStandardMaterial({ map: regolith, color: 0xb8b8bc, roughness: 1 });
   outMat.onBeforeCompile = sh => { sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP=(modelMatrix*vec4(transformed,1.)).xyz;'); sh.fragmentShader = 'varying vec3 vWP;\n' + sh.fragmentShader.replace('void main() {', `void main() { if(abs(vWP.x)<${S / 2 - .3}&&abs(vWP.z)<${S / 2 - .3}) discard;`); };
-  const outer = new THREE.Mesh(geo({ size: 1600, seg: 200 }), outMat); outer.position.y = -.04; outer.receiveShadow = true; scene.add(outer);
+  const outer = new THREE.Mesh(geo({ size: 2600, seg: 220 }), outMat); outer.position.y = -.04; outer.receiveShadow = true; scene.add(outer);
 
   // kayalar (dış bölge)
   { const rg = new THREE.DodecahedronGeometry(1, 1), pp = rg.attributes.position; for (let i = 0; i < pp.count; i++) { const k = .75 + hash(pp.getX(i) * 9, pp.getY(i) * 7 + pp.getZ(i)) * .5; pp.setXYZ(i, pp.getX(i) * k, pp.getY(i) * k * .7, pp.getZ(i) * k); } rg.computeVertexNormals();
     const im = new THREE.InstancedMesh(rg, new THREE.MeshStandardMaterial({ color: 0x9a968f, roughness: .95, flatShading: true }), 260); im.castShadow = im.receiveShadow = true;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-    for (let i = 0; i < 260; i++) { let x, z; do { x = (rnd() - .5) * 700; z = (rnd() - .5) * 700; } while (Math.abs(x) < S / 2 + 4 && Math.abs(z) < S / 2 + 4); const s = .6 + rnd() ** 3 * 8; q.setFromEuler(e.set(rnd() * 3, rnd() * 3, rnd() * 3)); m.compose(new THREE.Vector3(x, heightAt(x, z) + s * .2, z), q, new THREE.Vector3(s, s, s)); im.setMatrixAt(i, m); }
+    for (let i = 0; i < 260; i++) { let x, z; do { x = (rnd() - .5) * 1300; z = (rnd() - .5) * 1300; } while (Math.abs(x) < S / 2 + 4 && Math.abs(z) < S / 2 + 4); const s = .6 + rnd() ** 3 * 8; q.setFromEuler(e.set(rnd() * 3, rnd() * 3, rnd() * 3)); m.compose(new THREE.Vector3(x, heightAt(x, z) + s * .2, z), q, new THREE.Vector3(s, s, s)); im.setMatrixAt(i, m); }
     scene.add(im); }
 
   // ---------- malzemeler ----------

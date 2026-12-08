@@ -1,5 +1,5 @@
 // ===== AY SÜPÜRÜCÜLERİ – TÜM DENGE VE İÇERİK BURADA =====
-export const WORLD = { S: 256, N: 1024, SECTOR: 16, DENS: 1.0, BASE_R: 15, ST_R: 9, DAY_MIN: 12 };
+export const WORLD = { S: 512, N: 1536, SECTOR: 16, DENS: 1.0, BASE_R: 15, ST_R: 9, DAY_MIN: 12 };
 // Ürün fiyatı ($/kg)
 export const PRICE = { toz: 1, kum: 3, tugla: 7 };
 

@@ -3,6 +3,7 @@ import { Input } from '../../shared/input.js';
 import { makeAvatar } from '../../shared/avatar.js';
 import { createRoom, Remotes, params, qs } from '../../shared/net.js';
 import { setupKit } from '../../shared/kit.js';
+import { makeGfx } from '../../shared/gfx.js';
 
 // ===================== DÜNYA VERİSİ =====================
 const ISL = [
@@ -344,6 +345,7 @@ let AC; function tone(f, d, type = 'sine', v = .1) { try { AC = AC || new AudioC
 canvas.addEventListener('mousedown', e => { if (e.button === 0 && (input.locked || touch)) input.pressed.mouse_click = true; });
 
 // ===================== DÖNGÜ =====================
+const gfx = makeGfx(renderer, scene, camera, { env: .35, bloom: [.25, .4, .95], grade: { sat: 1.18, warm: .03 } });
 const clock = new THREE.Clock(); let sendT = 0, hostT = 0, hudT = 0, saveT = 10;
 function loop() {
   requestAnimationFrame(loop); const dt = Math.min(clock.getDelta(), .05);
@@ -360,7 +362,7 @@ function loop() {
   seaU.t.value += dt; sea.position.x = Math.round(camera.position.x / 20) * 20; sea.position.z = Math.round(camera.position.z / 20) * 20;
   sun.position.set(camera.position.x + 30, 60, camera.position.z + 20); sun.target.position.copy(camera.position);
   hudT -= dt; if (hudT <= 0) { hudT = .2; hud(); }
-  renderer.render(scene, camera);
+  gfx.render();
 }
 setTimeout(() => $('flash').classList.remove('on'), 300);
 loop();

@@ -3,6 +3,7 @@ import { Input } from '../../shared/input.js';
 import { makeAvatar } from '../../shared/avatar.js';
 import { createRoom, Remotes, params, qs } from '../../shared/net.js';
 import { toast, hint, tone, chime, setupKit } from '../../shared/kit.js';
+import { makeGfx } from '../../shared/gfx.js';
 
 // ===================== İÇERİK =====================
 const FISH = [
@@ -60,7 +61,11 @@ void main(){ vec3 c=mix(vec3(.05,.3,.45),vec3(.2,.6,.7),smoothstep(-.4,.4,vH)); 
 #include <fog_fragment>
 }` })); scene.add(sea);
 // ana ada (tepe + deniz feneri) ve gizli ada
-const ISL = [{ x: 0, z: 0, r: 42, h: 14 }, { x: 320, z: -260, r: 30, h: 6, gizli: true }];
+const ISL = [{ x: 0, z: 0, r: 42, h: 14, ad: 'Fener Adası' }, { x: 320, z: -260, r: 30, h: 6, gizli: true, ad: 'Gizli Ada', f: 5000 },
+  { x: -300, z: 200, r: 34, h: 8, ad: 'Mercan Adası', f: 300, bias: { levrek: 3, lufer: 3, altin: .4 } },
+  { x: 300, z: 300, r: 28, h: 5, ad: 'Fırtına Kayalığı', f: 1200, bias: { kilic: 4, kopek: 4, gunes: 2 } },
+  { x: -340, z: -280, r: 38, h: 16, ad: 'Volkan Adası', f: 2500, bias: { ay: 1.2, kopek: 3, gunes: 3 } }];
+const dock = i => ({ x: ISL[i].x - ISL[i].r * .62, z: ISL[i].z });
 const groundH = (x, z) => { let h = -4; for (const s of ISL) { const d = Math.hypot(x - s.x, z - s.z) / s.r; if (d < 1.1) h = Math.max(h, s.h * Math.max(0, 1 - d * d) ** .8 - .8); } if (x > -3 && x < 3 && z > 30 && z < 72) h = Math.max(h, 1.2); return h; };
 for (const s of ISL) { const geo = new THREE.PlaneGeometry(s.r * 2.3, s.r * 2.3, 70, 70).rotateX(-Math.PI / 2), pp = geo.attributes.position, col = []; for (let i = 0; i < pp.count; i++) { const x = pp.getX(i) + s.x, z = pp.getZ(i) + s.z, h = groundH(x, z); pp.setY(i, h); col.push(...(h < 1 ? [.9, .84, .62] : h > 9 ? [.55, .55, .55] : [.4, .66, .32])); } geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals(); add(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, flatShading: true }), s.x, 0, s.z); }
 // iskele
@@ -81,6 +86,7 @@ const grill = new THREE.Group(); grill.position.set(PL.grill[0], groundH(...PL.g
 // kaptan NPC
 const cap = makeAvatar('#2a3a6a', '⚓ Kaptan'); cap.position.set(PL.kaptan[0], 1.2, PL.kaptan[1]); scene.add(cap); add(new THREE.CylinderGeometry(.4, .45, .3, 12), M(0x111111), 0, 1.95, 0, cap);
 const boat = new THREE.Group(); boat.position.set(6, 0, 68); scene.add(boat); add(new THREE.BoxGeometry(3, 1.2, 7), M(0xf2f2f2), 0, .3, 0, boat); add(new THREE.BoxGeometry(2, 1.4, 2), M(0x3a6a8a), 0, 1.4, -1, boat);
+for (let i = 1; i < ISL.length; i++) { const d = dock(i), b2 = boat.clone(); b2.position.set(d.x - 4, 0, d.z); b2.rotation.y = Math.PI / 2; scene.add(b2); }
 const colliders = [[PL.shop[0], PL.shop[1] - 3, 3.2, 2.2], [PL.market[0], PL.market[1] - 3, 3.2, 2.2], [PL.kumar[0], PL.kumar[1] - 4, 4.2, 3.2], [-6, -6, 2.4, 2.4]];
 for (let i = 0; i < 26; i++) { const a = hash(i, 1) * 6.28, d = 12 + hash(i, 2) * 20, x = Math.cos(a) * d, z = Math.sin(a) * d; if (Math.abs(x) < 6 && z > 20) continue; const y = groundH(x, z); if (y < 1.5) continue; add(new THREE.CylinderGeometry(.2, .3, 3, 6), M(0x6a4a2a), x, y + 1.5, z); add(new THREE.ConeGeometry(1.6, 4, 7), M(0x2f7a3a), x, y + 4.5, z); colliders.push([x, z, .5, .5]); }
 
@@ -89,7 +95,7 @@ const st = { para: 0, boss: null, birds: [], flyers: [], kazanc: 0 };
 const ME = (() => { const d = { olta: 0, inv: [], yem: 0, patron: 0, zipkin: false, dinamit: 0, buzluk: false, sel: 0, tok: 100 }; try { return Object.assign(d, JSON.parse(localStorage.getItem('balik-' + P.room + '-' + P.name) || '{}')); } catch { return d; } })();
 const saveMe = () => { try { localStorage.setItem('balik-' + P.room + '-' + P.name, JSON.stringify(ME)); } catch {} };
 const invCap = () => ME.buzluk ? 10 : 6;
-const pl = { p: new THREE.Vector3(0, 0, 40), yaw: 0, pitch: -.1, vy: 0, ground: true, gizli: false };
+const pl = { p: new THREE.Vector3(0, 0, 40), yaw: 0, pitch: -.1, vy: 0, ground: true, ada: 0, get gizli() { return this.ada === 1; } };
 const input = new Input(canvas, [{ act: 'mouse', label: 'OLTA', size: 86, right: 24, bottom: 120 }, { act: 'key_KeyE', label: 'E', size: 64, right: 116, bottom: 30 }, { act: 'jump', label: 'ZIPLA', size: 60, right: 24, bottom: 30 }, { act: 'key_KeyQ', label: 'SEÇ', size: 56, right: 116, bottom: 106 }]);
 let room = null; const isHost = () => !room || room.isHost; const send = m => room?.send(m);
 function act(m) { if (isHost()) hostAct(m, room?.id); else send({ t: 'act', ...m }); }
@@ -120,11 +126,11 @@ room = createRoom('balik-' + P.room, {
 function makeFish(F) { const kg = +(F.kg[0] + (F.kg[1] - F.kg[0]) * Math.random() ** 2 * (1 + ME.olta * .15)).toFixed(2); return { id: F.id, ad: F.ad, ic: F.ic, kg, fiyat: F.fiyat }; }
 const fishValue = f => f.kg * f.fiyat * (f.pisti === 'ok' ? 1.6 : f.pisti === 'yanik' ? .3 : 1) * (f.t360 ? 1.5 : 1);
 function giveFish(f) { if (ME.inv.length >= invCap()) return toast('Buzluk dolu! Önce sat.'), false; ME.tur = ME.tur || {}; ME.tur[f.id] = 1; ME.enb = Math.max(ME.enb || 0, f.kg); ME.inv.push(f); ME.sel = ME.inv.length - 1 + 3; invUI(); saveMe(); return true; }
-function pickFish(gizli) { const pool = FISH.filter(f => gizli ? f.gizli || f.nadir < 10 : !f.gizli); const w = f => (gizli ? (f.gizli || 1) : f.nadir) * (f.nadir < 6 ? (ME.yem > 0 ? 2 : 1) * (1 + ME.olta * .4) : 1); let r = Math.random() * pool.reduce((s, f) => s + w(f), 0); for (const f of pool) { r -= w(f); if (r <= 0) return f; } return pool[0]; }
+function pickFish(ada) { const gizli = ada === 1, bias = ISL[ada]?.bias || {}; const pool = FISH.filter(f => gizli ? f.gizli || f.nadir < 10 : !f.gizli || bias[f.id]); const w = f => (gizli ? (f.gizli || 1) : (f.nadir || 1) * (bias[f.id] || 1)) * (f.nadir < 6 ? (ME.yem > 0 ? 2 : 1) * (1 + ME.olta * .4) : 1); let r = Math.random() * pool.reduce((s, f) => s + w(f), 0); for (const f of pool) { r -= w(f); if (r <= 0) return f; } return pool[0]; }
 
 // ===================== OLTA =====================
 const view = new THREE.Group(); camera.add(view);
-const rod = new THREE.Group(); view.add(rod); add(new THREE.CylinderGeometry(.015, .03, 1.6, 6), M(0x5a3a1a), .32, -.2, -.7, rod).rotation.x = 1.0; add(new THREE.CylinderGeometry(.05, .05, .08, 10), M(0x888888), .32, -.45, -.42, rod).rotation.z = Math.PI / 2;
+const rod = new THREE.Group(); view.add(rod); rod.scale.setScalar(.6); rod.position.set(.12, -.02, -.1); add(new THREE.CylinderGeometry(.015, .03, 1.6, 6), M(0x5a3a1a), .32, -.2, -.7, rod).rotation.x = 1.0; add(new THREE.CylinderGeometry(.05, .05, .08, 10), M(0x888888), .32, -.45, -.42, rod).rotation.z = Math.PI / 2;
 const harp = new THREE.Group(); view.add(harp); add(new THREE.BoxGeometry(.08, .1, .9), M(0x333a44), .3, -.3, -.6, harp); add(new THREE.ConeGeometry(.04, .2, 6).rotateX(-Math.PI / 2), M(0xcccccc), .3, -.28, -1.1, harp);
 const heldFish = new THREE.Group(); view.add(heldFish);
 const bobber = add(new THREE.SphereGeometry(.12, 10, 8), new THREE.MeshStandardMaterial({ color: 0xff3030 }), 0, -50, 0); bobber.castShadow = false;
@@ -138,7 +144,7 @@ function fishTick(dt) {
   const held = input.held.mouse && !input.blocked;
   if (F.st === 'idle') { if (held) { F.charge = Math.min(1, F.charge + dt * .8); hint(`Güç %${(F.charge * 100) | 0} · bırakınca atar`); } else if (F.charge > 0) { const p = camPos(), f = fwd(); f.y = 0; f.normalize(); const d = 6 + F.charge * 22; const bx = p.x + f.x * d, bz = p.z + f.z * d; if (groundH(bx, bz) > -.3) { toast('Suya atmalısın'); F.charge = 0; return; } bobber.position.set(bx, .1, bz); F.st = 'wait'; F.t = 3 + Math.random() * 8 / (1 + ME.olta * .5); F.charge = 0; tone(500, .1); } }
   else if (F.st === 'wait') { F.t -= dt; bobber.position.y = Math.sin(performance.now() / 400) * .05 + .05; hint('Bekle… (tık: geri çek)'); if (input.took('mouse_click')) return resetFish(); if (F.t <= 0) { F.st = 'bite'; F.t = 1.1; tone(900, .15, 'square'); } }
-  else if (F.st === 'bite') { bobber.position.y = -.2 + Math.sin(performance.now() / 60) * .1; hint('❗ VURDU! TIKLA!'); F.t -= dt; if (input.took('mouse_click')) { const pf = pickFish(pl.gizli); F.fish = pf; F.st = 'reel'; F.reel = { zone: .35, zv: 0, f: .5, fv: 0, prog: .25, hard: (pf.zor || 1) / (1 + ME.olta * .35) }; $('reel').style.display = 'block'; if (ME.yem > 0) ME.yem--; } else if (F.t <= 0) { toast('Kaçtı…'); resetFish(); } }
+  else if (F.st === 'bite') { bobber.position.y = -.2 + Math.sin(performance.now() / 60) * .1; hint('❗ VURDU! TIKLA!'); F.t -= dt; if (input.took('mouse_click')) { const pf = pickFish(pl.ada); F.fish = pf; F.st = 'reel'; F.reel = { zone: .35, zv: 0, f: .5, fv: 0, prog: .25, hard: (pf.zor || 1) / (1 + ME.olta * .35) }; $('reel').style.display = 'block'; if (ME.yem > 0) ME.yem--; } else if (F.t <= 0) { toast('Kaçtı…'); resetFish(); } }
   else if (F.st === 'reel') {
     const R = F.reel, zh = .28 / Math.sqrt(R.hard);
     R.zv += (held ? 2.6 : -2.2) * dt; R.zv *= .94; R.zone = Math.max(0, Math.min(1 - zh, R.zone + R.zv * dt)); if (R.zone <= 0 || R.zone >= 1 - zh) R.zv *= -.3;
@@ -178,7 +184,7 @@ function shotsTick(dt) {
   }
   for (const s of shots) if (s.t > 3) scene.remove(s.m); for (let i = shots.length - 1; i >= 0; i--) if (shots[i].t > 3) shots.splice(i, 1);
 }
-function boom(p) { tone(60, .6, 'sawtooth', .25); for (let i = 0; i < 4; i++) splash(p.x + (Math.random() - .5) * 3, p.z + (Math.random() - .5) * 3); if (groundH(p.x, p.z) > -.3) return; if (st.boss && p.distanceTo(new THREE.Vector3(st.boss.x, 0, st.boss.z)) < 10) act({ a: 'hitboss', d: 12, by: room?.id, byn: P.name }); else { const n = 1 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) giveFish(makeFish(pickFish(pl.gizli))); toast(`💥 ${n} balık havaya uçtu!`); } }
+function boom(p) { tone(60, .6, 'sawtooth', .25); for (let i = 0; i < 4; i++) splash(p.x + (Math.random() - .5) * 3, p.z + (Math.random() - .5) * 3); if (groundH(p.x, p.z) > -.3) return; if (st.boss && p.distanceTo(new THREE.Vector3(st.boss.x, 0, st.boss.z)) < 10) act({ a: 'hitboss', d: 12, by: room?.id, byn: P.name }); else { const n = 1 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) giveFish(makeFish(pickFish(pl.ada))); toast(`💥 ${n} balık havaya uçtu!`); } }
 const splashes = []; function splash(x, z) { const m = add(new THREE.CylinderGeometry(.4, 1.2, 3, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 }), x, .8, z); splashes.push({ m, t: 0 }); }
 
 // ===================== HOST OLAYLARI =====================
@@ -210,9 +216,9 @@ function interact(dt) {
   else if (near('shop')) { txt = 'E · Olta Dükkânı'; if (input.took('key_KeyE')) shop(); }
   else if (near('kumar', 5)) { txt = 'E · Şans Evi (rulet)'; if (input.took('key_KeyE')) roulette(); }
   else if (near('grill', 3)) { txt = f && !f.pisti ? 'E · Balığı ızgaraya koy' : grilling.length ? 'E · Pişeni al' : 'Izgara'; if (input.took('key_KeyE')) { if (f && !f.pisti) { grilling.push({ f, t: 0 }); ME.inv.splice(fi, 1); ME.sel = 0; invUI(); } else if (grilling.length) { const g = grilling.shift(); g.f.pisti = g.t > 14 ? 'yanik' : g.t > 6 ? 'ok' : null; if (g.f.pisti === 'ok') ME.pisti = (ME.pisti || 0) + 1; giveFish(g.f); toast(g.f.pisti === 'ok' ? '🔥 Tam kıvamında! (x1.6)' : g.f.pisti === 'yanik' ? 'Yandı… (x0.3)' : 'Çiğ kaldı'); } } }
-  else if (near('kaptan', 3)) { txt = pl.gizli ? 'E · Ana adaya dön' : 'E · Kaptan: "Gizli adayı biliyorum… $5000"'; if (input.took('key_KeyE')) { if (pl.gizli) { pl.gizli = false; pl.p.set(4, 2, 62); } else captain(); } }
+  else if (near('kaptan', 3)) { txt = 'E · Kaptan: "Hangi adaya gidiyoruz?"'; if (input.took('key_KeyE')) captain(); }
   else if (f && !txt) { txt = f.pisti === 'ok' ? 'F · Pişmiş balığı ye' : ''; }
-  if (pl.gizli && Math.hypot(pl.p.x - (ISL[1].x - 10), pl.p.z - ISL[1].z) < 4) { txt = 'E · Kaptanın teknesiyle geri dön'; if (input.took('key_KeyE')) { pl.gizli = false; pl.p.set(4, 2, 62); } }
+  if (pl.ada && Math.hypot(pl.p.x - dock(pl.ada).x, pl.p.z - dock(pl.ada).z) < 5) { txt = `E · Tekneyle Fener Adası’na dön (balıkları orada sat)`; if (input.took('key_KeyE')) { pl.ada = 0; pl.p.set(4, 2, 62); } }
   if (input.took('key_KeyF') && f?.pisti === 'ok') { ME.tok = Math.min(100, ME.tok + 40); ME.inv.splice(fi, 1); ME.sel = 0; invUI(); toast('Ham ham! 🍽'); }
   // patron yemi: iskele ucunda
   if (pl.p.z > 66 && Math.abs(pl.p.x) < 3 && (ME.efsane || 0) > 0 && !st.boss) { txt = 'E · EFSANE YEMİ at (DEV MUTANT BALİNA!)'; if (input.took('key_KeyE')) { ME.efsane--; saveMe(); act({ a: 'boss', i: 2 }); } }
@@ -227,9 +233,11 @@ function invUI() {
   rod.visible = ME.sel === 0; harp.visible = ME.sel === 1 && ME.zipkin; heldFish.clear(); const f = ME.inv[ME.sel - 3]; if (f) { const g = fishMesh(f); g.position.set(.25, -.45, -.9); g.scale.multiplyScalar(.45); g.rotation.y = 1.2; heldFish.add(g); }
 }
 function fishMesh(f) { const g = new THREE.Group(), s = Math.min(1.6, .25 + Math.cbrt(f.kg) * .18); const col = f.pisti === 'ok' ? 0x8a4a1a : f.pisti === 'yanik' ? 0x222222 : { gunes: 0xc8c8b8, kilic: 0x3a5a8a, kopek: 0x6a7a8a, altin: 0xffd34a, ay: 0xd8e0ff, ton: 0x2a3a6a, kalamar: 0xc83a6a }[f.id] || 0x8ab0c8; const b = add(new THREE.SphereGeometry(.3, 12, 8), new THREE.MeshStandardMaterial({ color: col, metalness: f.id === 'altin' ? .8 : .2, roughness: .4 }), 0, 0, 0, g); b.scale.set(.6, 1, 2.2); add(new THREE.ConeGeometry(.25, .4, 4).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: col }), 0, 0, -.75, g); g.scale.setScalar(s); g.traverse(o => o.castShadow = false); return g; }
-function okBuy(k) { const s = SHOP.find(s => s.id === k); if (!s) return; if (s.tip === 'olta') ME.olta = s.lv; if (s.tip === 'yem') ME.yem += s.n; if (s.tip === 'patron') ME.patron++; if (s.tip === 'efsane') ME.efsane = (ME.efsane || 0) + 1; if (s.tip === 'zipkin') ME.zipkin = true; if (s.tip === 'dinamit') ME.dinamit += s.n; if (s.tip === 'buzluk') ME.buzluk = true; saveMe(); invUI(); toast(s.ad + ' alındı!'); if (!$('modal').classList.contains('hidden')) shop(); if (k === 'kaptan') { pl.gizli = true; ME.gizliGordu = true; saveMe(); pl.p.set(ISL[1].x - 10, 3, ISL[1].z); toast('Gizli Ada! Altın Balık burada… Kaptan fısıldıyor: Olta dükkânında artık EFSANE YEM var.'); } }
+function okBuy(k) { if (k.startsWith('git')) return travel(+k.slice(3)); const s = SHOP.find(s => s.id === k); if (!s) return; if (s.tip === 'olta') ME.olta = s.lv; if (s.tip === 'yem') ME.yem += s.n; if (s.tip === 'patron') ME.patron++; if (s.tip === 'efsane') ME.efsane = (ME.efsane || 0) + 1; if (s.tip === 'zipkin') ME.zipkin = true; if (s.tip === 'dinamit') ME.dinamit += s.n; if (s.tip === 'buzluk') ME.buzluk = true; saveMe(); invUI(); toast(s.ad + ' alındı!'); if (!$('modal').classList.contains('hidden')) shop(); }
 function shop() { modal(`<h2>🎣 Olta Dükkânı</h2><p>Takım kasası: <b>$${Math.round(st.para)}</b> · Olta sv.${ME.olta} · Karides ${ME.yem} · Patron yemi ${ME.patron}</p>${SHOP.map(s => `<div class="row"><span><b>${s.ad}</b><small>${s.acik}</small></span><button data-s="${s.id}" ${(s.tip === 'olta' && ME.olta >= s.lv) || (s.tip === 'zipkin' && ME.zipkin) || (s.tip === 'buzluk' && ME.buzluk) || (s.tip === 'efsane' && !ME.gizliGordu) || st.para < s.f ? 'disabled' : ''}>$${s.f}</button></div>`).join('')}<button id="mx" style="width:100%;margin-top:10px">Kapat</button>`); $('mbody').querySelectorAll('[data-s]').forEach(b => b.onclick = () => act({ a: 'spend', v: SHOP.find(s => s.id === b.dataset.s).f, k: b.dataset.s })); $('mx').onclick = closeM; }
-function captain() { modal(`<h2>⚓ Kaptan</h2><p>"Benim teknemle seni öyle bir adaya götürürüm ki… Altın Balık orada yüzer. Bir de Ay Balığı. Bedeli $5000."</p><button id="go" ${st.para < 5000 ? 'disabled' : ''}>Götür beni ($5000)</button> <button id="mx">Sonra</button>`); $('go').onclick = () => { act({ a: 'spend', v: 5000, k: 'kaptan' }); closeM(); }; $('mx').onclick = closeM; }
+const fare = i => i === 1 && ME.gizliGordu ? 500 : ISL[i].f;
+function captain() { modal(`<h2>⚓ Kaptan</h2><p>"Her adanın kendi balığı var evlat. Ama balıkları ancak burada satarsın, unutma."</p>${[1, 2, 3, 4].map(i => `<div class="row"><span><b>${ISL[i].ad}</b><small>${{ 1: 'Altın Balık ve Ay Balığı… efsane yemin sırrı', 2: 'Levrek ve lüfer bol, bazen altın parıltı', 3: 'Kılıç balığı ve köpekbalığı yuvası', 4: 'Sıcak sular: Ay Balığı ve dev güneş balıkları' }[i]}</small></span><button data-g="${i}" ${st.para < fare(i) ? 'disabled' : ''}>$${fare(i)}</button></div>`).join('')}<button id="mx" style="width:100%;margin-top:8px">Sonra</button>`); $('mbody').querySelectorAll('[data-g]').forEach(b => b.onclick = () => { act({ a: 'spend', v: fare(+b.dataset.g), k: 'git' + b.dataset.g }); closeM(); }); $('mx').onclick = closeM; }
+function travel(i) { pl.ada = i; ME.adalar = { ...(ME.adalar || {}), [i]: 1 }; if (i === 1) ME.gizliGordu = true; saveMe(); const d = dock(i); pl.p.set(d.x + 3, groundH(d.x + 3, d.z) + 1, d.z); pl.yaw = Math.PI / 2; toast(`⛵ ${ISL[i].ad}!` + (i === 1 ? ' Kaptan fısıldıyor: Olta dükkânında artık EFSANE YEM var.' : '')); }
 function finalScreen(by) { chime(); setTimeout(chime, 300); modal(`<h2>🏆 EN BÜYÜK BALIK!</h2><p><b>DEV MUTANT BALİNA</b> yakalandı! 4200 kg. Son vuruş: <b>${by}</b>.</p><p>Bu adanın efsanesi artık sizsiniz. Oynamaya devam edebilir, %100 listesini bitirebilirsiniz.</p><button id="mx">Devam</button>`); $('mx').onclick = closeM; }
 function roulette() {
   const bet = Math.min(Math.round(st.para), 500);
@@ -258,6 +266,7 @@ function syncVis(dt) {
 }
 
 // ===================== DÖNGÜ =====================
+const gfx = makeGfx(renderer, scene, camera, { env: .15, bloom: [.2, .4, .97], grade: { sat: 1.2, con: 1.1, warm: .02 } }); renderer.toneMappingExposure = .85;
 const clock = new THREE.Clock(); let sendT = 0, hostT = 0, saveT = 10;
 invUI();
 function loop() {
@@ -272,7 +281,7 @@ function loop() {
   remotes.tick(dt); syncVis(dt);
   sea.material.uniforms.t.value += dt; sea.position.x = Math.round(camera.position.x / 20) * 20; sea.position.z = Math.round(camera.position.z / 20) * 20;
   sun.position.set(camera.position.x + 30, 60, camera.position.z + 20); sun.target.position.copy(camera.position);
-  renderer.render(scene, camera);
+  gfx.render();
 }
 setTimeout(() => $('flash').classList.remove('on'), 300);
 addEventListener('beforeunload', saveMe);
@@ -283,7 +292,7 @@ window.DBG = { st, ME, pl, giveFish, makeFish, FISH, get fishing() { return fish
 const tur = id => !!(ME.tur || {})[id], yen = id => !!(st.yenik || {})[id];
 setupKit({ game: 'balik', ad: 'Büyük Balık', P, amac: 'Balık tut, sat, oltanı geliştir; boss balıkları alt et ve adanın efsanesi DEV MUTANT BALİNA’yı yakala.',
   ipuclari: ['Olta seçiliyken basılı tut: güç topla, bırak: at. Şamandıra batınca TIKLA.', 'Makarada basılı tut: yeşil alanı balığın üstünde tut.', 'Balığı tutar tutmaz 360 derece dön: değeri x1.5!', 'Izgarada pişmiş balık x1.6 eder. Kaptan seni gizli adaya götürür.'],
-  ctx: () => `$${Math.round(st.para)} · olta ${ME.olta} · buzluk ${ME.inv.length} · boss ${st.boss ? st.boss.id : '-'} · gizli ${pl.gizli}`,
+  ctx: () => `$${Math.round(st.para)} · olta ${ME.olta} · buzluk ${ME.inv.length} · boss ${st.boss ? st.boss.id : '-'} · ada ${ISL[pl.ada].ad}`,
   goals: [
     { id: 'ilk', ad: 'İlk balığı tut', ok: () => Object.keys(ME.tur || {}).length > 0 }, { id: 'tur5', ad: '5 farklı tür', ok: () => Object.keys(ME.tur || {}).length >= 5 },
     { id: 'gunes', ad: 'Güneş balığı', ok: () => tur('gunes') }, { id: 'kilic', ad: 'Kılıç balığı', ok: () => tur('kilic') }, { id: 'kopek', ad: 'Köpekbalığı', ok: () => tur('kopek') },
@@ -291,6 +300,6 @@ setupKit({ game: 'balik', ad: 'Büyük Balık', P, amac: 'Balık tut, sat, oltan
     { id: 'olta2', ad: 'Profesyonel olta', ok: () => ME.olta >= 2 }, { id: 'olta3', ad: 'Efsane olta', ok: () => ME.olta >= 3 }, { id: 'zipkin', ad: 'Zıpkın tüfeği', ok: () => ME.zipkin },
     { id: 'marti', ad: 'Dev martıyı vur', ok: () => (st.marti || 0) > 0 }, { id: 'k10k', ad: 'Takım $10.000 kazandı', ok: () => st.kazanc >= 1e4 },
     { id: 'ton', ad: 'Dev Ton Balığı’nı yen', ok: () => yen('ton') }, { id: 'kalamar', ad: 'Kral Kalamar’ı yen', ok: () => yen('kalamar') },
-    { id: 'gizli', ad: 'Gizli adaya git', ok: () => !!ME.gizliGordu }, { id: 'altin', ad: 'Altın Balık', ok: () => tur('altin') }, { id: 'ay', ad: 'Ay Balığı', ok: () => tur('ay') },
+    { id: 'gizli', ad: 'Gizli adaya git', ok: () => !!ME.gizliGordu }, { id: 'adalar', ad: 'Beş adanın hepsini gez', ok: () => Object.keys(ME.adalar || {}).length >= 4 }, { id: 'altin', ad: 'Altın Balık', ok: () => tur('altin') }, { id: 'ay', ad: 'Ay Balığı', ok: () => tur('ay') },
     { id: 'balina', ad: 'DEV MUTANT BALİNA', ok: () => yen('balina') },
   ] });
