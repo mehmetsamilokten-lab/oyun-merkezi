@@ -8,6 +8,7 @@ import { makeAvatar } from '../../shared/avatar.js';
 import { createRoom, Remotes, params, qs } from '../../shared/net.js';
 import { setupKit } from '../../shared/kit.js';
 import { makeGfx } from '../../shared/gfx.js';
+import { Particles } from '../../shared/fx.js';
 
 // ===================== DENGE =====================
 const PER_M3 = 1000, PRICE = .02;           // 1 m³ = 1000 saman, saman başı $
@@ -17,8 +18,9 @@ const TOOLS = [
   { id: 'kurek', ad: 'Kürek', r: .6, dig: .07, fiyat: 25 },
   { id: 'buyuk', ad: 'Büyük Kürek', r: .85, dig: .16, fiyat: 140 },
   { id: 'dirgen', ad: 'Altın Dirgen', r: 1.1, dig: .35, fiyat: 900 },
+  { id: 'kepce', ad: 'Ekskavatör Kepçesi', r: 2.3, dig: .9, fiyat: 6000, reach: 7 },
 ];
-const CARRY = [{ ad: 'Kucak', cap: 1 }, { ad: 'Daha Büyük Eller', cap: 2, fiyat: 1 }, { ad: 'Kova', cap: 40, fiyat: 8 }, { ad: 'Büyük Kova', cap: 150, fiyat: 60 }, { ad: 'El Arabası', cap: 600, fiyat: 300 }, { ad: 'Saman Sepeti', cap: 2500, fiyat: 1500 }];
+const CARRY = [{ ad: 'Kucak', cap: 1 }, { ad: 'Daha Büyük Eller', cap: 2, fiyat: 1 }, { ad: 'Kova', cap: 40, fiyat: 8 }, { ad: 'Büyük Kova', cap: 150, fiyat: 60 }, { ad: 'El Arabası', cap: 600, fiyat: 300 }, { ad: 'Saman Sepeti', cap: 2500, fiyat: 1500 }, { ad: 'Kamyon Kasası', cap: 12000, fiyat: 9000 }];
 const ITEMS = { saman: { ad: 'Saman', fiyat: PRICE }, balya: { ad: 'Balya', fiyat: PRICE * 100 * 1.8 }, sarili: { ad: 'Sarılı Balya', fiyat: PRICE * 100 * 3.2 }, briket: { ad: 'Eko Briket', fiyat: PRICE * 50 * 3 }, hamur: { ad: 'Hamur Levhası', fiyat: PRICE * 80 * 5 }, kagit: { ad: 'Kağıt Rulosu', fiyat: PRICE * 80 * 9 } };
 const BUILD = [
   { id: 'bant', ad: 'Konveyör Bandı', fiyat: 1, acik: 'Metre başı $1. Ucu satış kutusuna değerse otomatik satar.' },
@@ -31,6 +33,7 @@ const BUILD = [
   { id: 'hamur', ad: 'Hamur Makinesi', fiyat: 6000, guc: 4, r: 1.5, giren: 'saman', miktar: 80, cikan: 'hamur', sure: 8, acik: '80 saman → hamur levhası (x5).' },
   { id: 'kagit', ad: 'Kağıt Rulo Makinesi', fiyat: 15000, guc: 5, r: 1.5, giren: 'hamur', miktar: 1, cikan: 'kagit', sure: 8, acik: 'Hamur → kağıt rulosu.' },
   { id: 'tarayici', ad: 'Saman Tarayıcı', fiyat: 400, guc: 1, r: 1, acik: 'Kolların bulduğu iğneler kaybolmaz, dolaba gelir.' },
+  { id: 'vinc', ad: 'Kule Vinç', fiyat: 12000, guc: 4, r: 2.4, reach: 26, hiz: 8, acik: '26 m erişimli dev vinç: samanlığın tepesinden koca parçalar koparır. 4 elektrik.' },
   { id: 'drone', ad: 'Kazı Dronu', fiyat: 5000, guc: 2, r: .6, acik: 'Dağın tepesine uçup kazar, samanı yanına bırakır.' },
 ];
 const ORDERS = [{ k: 'balya', n: 20, odul: 400 }, { k: 'sarili', n: 18, odul: 1500 }, { k: 'briket', n: 30, odul: 4000 }, { k: 'hamur', n: 25, odul: 12000 }, { k: 'kagit', n: 20, odul: 40000 }];
@@ -101,7 +104,7 @@ function dig(x, z, r, amt) { // amt: metre derinlik; dönüş: m³
 // iğneler (rastgele ama odaya göre sabit)
 let nseed = [...('igne' + P.room)].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7);
 const nr = () => (nseed = (nseed * 16807) % 2147483647) / 2147483647 + .5 % 1;
-const NEEDLES = Array.from({ length: 6 }, (_, i) => { const a = Math.abs(nr()) * 6.283, d = 4 + Math.abs(nr() % 1) * 25, x = Math.cos(a) * d, z = Math.sin(a) * d; return { i, x, z, y: Math.max(.5, pileH(x, z) * (.15 + Math.abs(nr() % 1) * .7)) }; });
+const NEEDLES = Array.from({ length: 24 }, (_, i) => { const a = Math.abs(nr()) * 6.283, d = 4 + Math.abs(nr() % 1) * 25, x = Math.cos(a) * d, z = Math.sin(a) * d; return { i, x, z, y: Math.max(.5, pileH(x, z) * (.15 + Math.abs(nr() % 1) * .7)) }; });
 
 // Samanın içine gömülü eşyalar: kazdıkça açığa çıkar, para kazandırır
 const TREASURE = [['🪙', 'Eski bozuk para', 15], ['👢', 'Lastik çizme', 5], ['🔑', 'Paslı anahtar', 25], ['⌚', 'Cep saati', 120], ['💍', 'Yüzük', 300], ['🧸', 'Oyuncak ayı', 40], ['📦', 'Hazine sandığı', 800]];
@@ -116,7 +119,7 @@ const SELL = new THREE.Vector3(0, 0, 46);
   const lab = add(new THREE.PlaneGeometry(2, .5), new THREE.MeshBasicMaterial({ map: ctex(256, 64, (x, w, h) => { x.fillStyle = '#ffcf4a'; x.fillRect(0, 0, w, h); x.fillStyle = '#222'; x.font = '800 34px system-ui'; x.textAlign = 'center'; x.fillText('SATIŞ', w / 2, 44); }) }), 0, 1.4, -.91, g); lab.rotation.y = Math.PI;
   // iğne dolabı
   const cab = add(new THREE.BoxGeometry(2.6, 1.8, .4), new THREE.MeshStandardMaterial({ color: 0x5a3a22 }), 4.8, 1.2, 1, g);
-  for (let i = 0; i < 6; i++) { const s = add(new THREE.BoxGeometry(.3, 1.2, .05), new THREE.MeshStandardMaterial({ color: 0x222 }), 3.8 + i * .4, 1.2, .78, g); s.userData.slot = i; }
+  for (let i = 0; i < 24; i++) { const s = add(new THREE.BoxGeometry(.3, .32, .05), new THREE.MeshStandardMaterial({ color: 0x222 }), 3.8 + (i % 6) * .4, .65 + Math.floor(i / 6) * .4, .78, g); s.userData.slot = i; }
   // kamyon (siparişler)
   const tr = new THREE.Group(); tr.position.set(-7, 0, 2); g.add(tr);
   add(new THREE.BoxGeometry(2.4, 2, 2.6), new THREE.MeshStandardMaterial({ color: 0x2a5a9a }), 0, 1.4, -2.5, tr); add(new THREE.BoxGeometry(2.6, 2.4, 5), wh, 0, 1.6, 1.4, tr);
@@ -154,7 +157,7 @@ function hostAct(m, from) {
   else if (m.a === 'treasure') { st.found = st.found || []; if (!st.found.includes(m.i)) { st.found.push(m.i); const [ic, ad, v] = TREASURE[TREAS[m.i].k]; st.para += v; st.kazanc += v; fx({ f: 'toast', s: `${ic} Samandan ${ad} çıktı! +$${v}` }); pushS(); } }
   pushS();
 }
-function foundNeedle(i) { if (nb(i)) return; st.needles.push(i); fx({ f: 'toast', s: `🪡 ${i + 1}. İĞNE BULUNDU! ${NEEDLE_FX[i]}` }); pushS(); }
+function foundNeedle(i) { if (nb(i)) return; st.needles.push(i); const bonus = i >= 6 ? 200 * (i - 4) : 0; st.para += bonus; fx({ f: 'toast', s: `🪡 İĞNE BULUNDU! (${st.needles.length}/24) ${NEEDLE_FX[i] || 'Ödül: +$' + bonus}` }); pushS(); }
 function fx(m) { const msg = { t: 'fx', ...m }; if (!m.to || !room || m.to === room.id) onFx(msg); if (room && m.to !== room.id) send(msg); }
 function onFx(m) { if (m.to && room && m.to !== room.id) return; if (m.f === 'toast') toast(m.s); else if (m.f === 'money') toast(`+$${m.v.toFixed(2)}`); else if (m.f === 'got') { if (m.k === 'carry') ME.carryLv = m.lv; else { ME.tools.push(m.k); ME.tool = m.k; } saveMe(); toast('Satın alındı!'); if (!$('panel').classList.contains('hidden')) shopUI(); setView(); } }
 const pushS = () => send({ t: 's', st });
@@ -177,7 +180,7 @@ room = createRoom('igne-' + P.room, {
     else if (m.t === 'ag') agents = m.a;
   },
 });
-const SAVE = 'igne2-oda-' + P.room;
+const SAVE = 'igne3-oda-' + P.room;
 function save() { if (!isHost()) return; try { localStorage.setItem(SAVE, JSON.stringify({ H: Array.from(H, v => +v.toFixed(2)), st, blds, items, nextId })); } catch {} }
 function load() { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (!s) return; H.set(s.H); curVol = volNow(); pileDirty = true; Object.assign(st, s.st); blds = s.blds; items = s.items; nextId = s.nextId; syncB(); } catch {} }
 addEventListener('beforeunload', () => { save(); saveMe(); });
@@ -192,7 +195,7 @@ function bMesh(b) {
   if (b.tip === 'bant') { const dx = b.x2 - b.x, dz = b.z2 - b.z, L = Math.hypot(dx, dz); g.position.set((b.x + b.x2) / 2, .5, (b.z + b.z2) / 2); g.rotation.y = Math.atan2(dx, dz); add(new THREE.BoxGeometry(.8, .08, L), beltMat, 0, 0, 0, g); for (const s of [-.45, .45]) add(new THREE.BoxGeometry(.08, .18, L), metal, s, .05, 0, g); for (let z = -L / 2; z < L / 2; z += 2) add(new THREE.BoxGeometry(.06, .5, .06), dark, 0, -.25, z, g); return g; }
   g.position.set(b.x, 0, b.z); g.rotation.y = b.rot;
   if (b.tip === 'jen') { add(new THREE.BoxGeometry(1.6, 1.4, 1.2), new THREE.MeshStandardMaterial({ color: 0x3a6a3a }), 0, .7, 0, g); add(new THREE.CylinderGeometry(.15, .15, 1, 8), dark, .5, 1.8, 0, g); g.userData.lamp = add(new THREE.SphereGeometry(.1, 8, 6), glow('#7dff6a'), -.5, 1.5, .4, g); }
-  else if (b.tip === 'kol' || b.tip === 'kolb') { const s = b.tip === 'kolb' ? 2 : 1; add(new THREE.CylinderGeometry(.4 * s, .5 * s, .4 * s, 16), dark, 0, .2 * s, 0, g); const arm = new THREE.Group(); arm.position.y = .4 * s; g.add(arm); const a1 = new THREE.Group(); arm.add(a1); add(new THREE.BoxGeometry(.25 * s, 1.6 * s, .25 * s), yel, 0, .8 * s, 0, a1); const a2 = new THREE.Group(); a2.position.y = 1.6 * s; a1.add(a2); add(new THREE.BoxGeometry(.2 * s, .2 * s, 1.6 * s * (b.tip === 'kolb' ? 2 : 1)), yel, 0, 0, .8 * s * (b.tip === 'kolb' ? 2 : 1), a2); add(new THREE.BoxGeometry(.5 * s, .3 * s, .3 * s), metal, 0, -.2 * s, 1.6 * s * (b.tip === 'kolb' ? 2 : 1), a2); g.userData.arm = arm; g.userData.a1 = a1; g.userData.a2 = a2; }
+  else if (b.tip === 'kol' || b.tip === 'kolb' || b.tip === 'vinc') { const s = b.tip === 'vinc' ? 3.5 : b.tip === 'kolb' ? 2 : 1, L = b.tip === 'vinc' ? 3.6 : b.tip === 'kolb' ? 2 : 1; add(new THREE.CylinderGeometry(.4 * s, .5 * s, .4 * s, 16), dark, 0, .2 * s, 0, g); const arm = new THREE.Group(); arm.position.y = .4 * s; g.add(arm); const a1 = new THREE.Group(); arm.add(a1); add(new THREE.BoxGeometry(.25 * s, 1.6 * s, .25 * s), yel, 0, .8 * s, 0, a1); const a2 = new THREE.Group(); a2.position.y = 1.6 * s; a1.add(a2); add(new THREE.BoxGeometry(.2 * s, .2 * s, 1.6 * s * L), yel, 0, 0, .8 * s * L, a2); add(new THREE.BoxGeometry(.5 * s, .3 * s, .3 * s), metal, 0, -.2 * s, 1.6 * s * L, a2); g.userData.arm = arm; g.userData.a1 = a1; g.userData.a2 = a2; }
   else if (BD[b.tip].cikan) { const col = { balya: 0x3a7a3a, sarma: 0xdddddd, briket: 0x7a5a3a, hamur: 0x3a5a8a, kagit: 0xeeeeee }[b.tip]; add(new THREE.BoxGeometry(2, 1.4, 1.6), new THREE.MeshStandardMaterial({ color: col, roughness: .5 }), 0, .7, 0, g); add(new THREE.BoxGeometry(1, .6, .8), dark, 0, 1.6, -.3, g); add(new THREE.BoxGeometry(.8, .3, .1), yel, 0, .9, .81, g); g.userData.lamp = add(new THREE.SphereGeometry(.09, 8, 6), glow('#ff3030'), .7, 1.5, .8, g); }
   else if (b.tip === 'tarayici') { add(new THREE.BoxGeometry(1.2, 1, 1), metal, 0, .5, 0, g); add(new THREE.BoxGeometry(.9, .1, .1), glow('#3db8ff'), 0, 1.05, 0, g); }
   else if (b.tip === 'drone') { add(new THREE.BoxGeometry(1.2, .2, 1.2), dark, 0, .1, 0, g); const d = new THREE.Group(); scene.add(d); add(new THREE.BoxGeometry(.5, .2, .5), yel, 0, 0, 0, d); for (const [x, z] of [[-.4, -.4], [.4, -.4], [-.4, .4], [.4, .4]]) add(new THREE.CylinderGeometry(.22, .22, .03, 12), dark, x, .12, z, d); g.userData.drone = d; }
@@ -228,12 +231,12 @@ function simAgents(dt) {
   const pw = power(), eff = pw.use === 0 ? 1 : Math.min(1, pw.cap / pw.use);
   for (const b of blds) {
     const d = BD[b.tip];
-    if (b.tip === 'kol' || b.tip === 'kolb' || b.tip === 'drone') {
+    if (b.tip === 'kol' || b.tip === 'kolb' || b.tip === 'vinc' || b.tip === 'drone') {
       b.t = (b.t || 0) + dt * eff * (nb(2) ? 1.25 : 1); if (b.t < 1.4) continue; b.t = 0;
       const reach = b.tip === 'drone' ? 30 : d.reach; let best = null, bh = .05;
       for (let k = 0; k < 14; k++) { const a = Math.random() * 6.28, r = Math.random() * reach, x = b.x + Math.cos(a) * r, z = b.z + Math.sin(a) * r, h = pileH(x, z); if (h > bh) { bh = h; best = { x, z }; } }
       if (!best) { b.idle = 1; continue; } b.idle = 0; b.tx = best.x; b.tz = best.z;
-      const r = b.tip === 'kolb' ? 1.1 : b.tip === 'drone' ? 1.4 : .7, amt = b.tip === 'kolb' ? .5 : b.tip === 'drone' ? .7 : .2, v = dig(best.x, best.z, r, amt); digBuf.push(+best.x.toFixed(2), +best.z.toFixed(2), r, amt);
+      const r = b.tip === 'vinc' ? 2.4 : b.tip === 'kolb' ? 1.1 : b.tip === 'drone' ? 1.4 : .7, amt = b.tip === 'vinc' ? 1.4 : b.tip === 'kolb' ? .5 : b.tip === 'drone' ? .7 : .2, v = dig(best.x, best.z, r, amt); if (b.tip === 'vinc' || b.tip === 'kolb') PFX.burst(best.x, pileH(best.x, best.z) + .3, best.z, 'dust', { color: 0xd8b048, n: 20, sp: 2 }); digBuf.push(+best.x.toFixed(2), +best.z.toFixed(2), r, amt);
       const n = Math.round(v * PER_M3 * (d.hiz || 1) / (d.hiz || 1)); if (n > 0) outItem(b, 'saman', n, b.tip === 'drone' ? b.x + 1.5 : undefined, b.tip === 'drone' ? b.z : undefined);
     } else if (d.cikan) {
       b.on = b.q >= d.miktar && eff > .3; if (!b.on) continue;
@@ -249,7 +252,7 @@ const input = new Input(canvas, [{ act: 'mouse', label: 'KAZ', size: 92, right: 
 const pl = { p: new THREE.Vector3(0, 0, 42), yaw: 0, pitch: -.1, vy: 0, ground: true };
 const groundH = (x, z) => pileH(x, z);
 const view = new THREE.Group(); camera.add(view); let viewObj = null;
-function setView() { if (viewObj) view.remove(viewObj); const t = tool(), g = new THREE.Group(); const skin = new THREE.MeshStandardMaterial({ color: 0xe0a87a }); add(new THREE.CapsuleGeometry(.05, .25, 4, 8), skin, .28, -.3, -.4, g).rotation.x = 1.3; if (t.id !== 'el') { const s = add(new THREE.CylinderGeometry(.02, .02, .9, 8), new THREE.MeshStandardMaterial({ color: t.id === 'oyuncak' ? 0xff4060 : 0x8a5a2a }), .25, -.3, -.7, g); s.rotation.x = 1.2; add(new THREE.BoxGeometry(.25 * (t.r / .6), .03, .3), t.id === 'dirgen' ? new THREE.MeshStandardMaterial({ color: 0xffd34a, metalness: .9, roughness: .2 }) : metal, .25, -.48, -1.1, g); } viewObj = g; view.add(g); g.traverse(o => { if (o.isMesh) o.castShadow = false; }); $('tool').textContent = t.ad; }
+function setView() { if (viewObj) view.remove(viewObj); const t = tool(), g = new THREE.Group(); const skin = new THREE.MeshStandardMaterial({ color: 0xe0a87a }); add(new THREE.CapsuleGeometry(.05, .25, 4, 8), skin, .28, -.3, -.4, g).rotation.x = 1.3; if (t.id !== 'el') { const s = add(new THREE.CylinderGeometry(.02, .02, .9, 8), new THREE.MeshStandardMaterial({ color: t.id === 'oyuncak' ? 0xff4060 : 0x8a5a2a }), .25, -.3, -.7, g); s.rotation.x = 1.2; add(new THREE.BoxGeometry(.25 * (t.r / .6), .03, .3), t.id === 'dirgen' ? new THREE.MeshStandardMaterial({ color: 0xffd34a, metalness: .9, roughness: .2 }) : metal, .25, -.48, -1.1, g); } viewObj = g; if (t.id === 'kepce') { g.scale.setScalar(.5); g.position.x += .1; } view.add(g); g.traverse(o => { if (o.isMesh) o.castShadow = false; }); $('tool').textContent = t.ad; }
 setView();
 const aV = new THREE.Vector3(), aD = new THREE.Vector3();
 function aim(maxD) { camera.getWorldPosition(aV); camera.getWorldDirection(aD); for (let d = .3; d < maxD; d += .08) { const x = aV.x + aD.x * d, y = aV.y + aD.y * d, z = aV.z + aD.z * d; if (y <= pileH(x, z) + .02 || y <= 0) return { x, z, y, pile: pileH(x, z) > .05 }; } return null; }
@@ -269,7 +272,7 @@ function play(dt) {
   if (input.held.mouse && !input.blocked && !buildSel && !removeMode) {
     swing += dt * 12; digT -= dt;
     if (full) hint('Kucağın dolu! E: satış kutusuna sat · Q: yere bırak');
-    else if (digT <= 0) { digT = .18; const h = aim(3.6); if (h?.pile) { const v = dig(h.x, h.z, t.r, t.dig * (nb(1) ? 1.2 : 1)); myDig.push(+h.x.toFixed(2), +h.z.toFixed(2), t.r, +(t.dig * (nb(1) ? 1.2 : 1)).toFixed(3)); const n = Math.max(1, Math.round(v * PER_M3)); ME.carry = Math.min(cap(), ME.carry + n); hay(h.x, h.y, h.z); } }
+    else if (digT <= 0) { digT = .18; const h = aim(t.reach || 3.6); if (h?.pile) { const v = dig(h.x, h.z, t.r, t.dig * (nb(1) ? 1.2 : 1)); myDig.push(+h.x.toFixed(2), +h.z.toFixed(2), t.r, +(t.dig * (nb(1) ? 1.2 : 1)).toFixed(3)); const n = Math.max(1, Math.round(v * PER_M3)); ME.carry = Math.min(cap(), ME.carry + n); hay(h.x, h.y, h.z); PFX.burst(h.x, h.y + .2, h.z, 'dust', { color: 0xd8b048, n: t.r > 1 ? 30 : 10, sp: 1 + t.r }); } }
   } else swing = 0;
   if (viewObj) { viewObj.rotation.x = Math.sin(swing) * .35; viewObj.position.y = Math.sin(swing) * .05; }
   // etkileşim
@@ -334,7 +337,7 @@ const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(2) + ' milyon' : Math.round(n).toL
 function hud() {
   $('money').textContent = st.para.toFixed(2); $('left').textContent = fmt(Math.max(0, curVol) * PER_M3);
   $('carry').textContent = ME.carry; $('cap').textContent = cap(); $('cbar').style.width = ME.carry / cap() * 100 + '%';
-  $('needles').innerHTML = NEEDLES.map(n => nb(n.i) ? '🪡' : '▫️').join('');
+  $('needles').innerHTML = `🪡 ${st.needles.length}/24`;
   const pw = power(); $('pow').textContent = `${pw.use}/${pw.cap}`;
   const o = ORDERS[st.order]; $('order').innerHTML = o ? `🚚 <b>Sipariş</b>: ${o.n} ${ITEMS[o.k].ad} · ${st.delivered[o.k] || 0}/${o.n}<br><small>Ödül $${o.odul} · satış kutusuna ulaştır</small>` : '🚚 Tüm siparişler tamam!';
   $('room').textContent = `Oda ${P.room} · ${remotes.size + 1} kişi`;
@@ -351,6 +354,7 @@ function chime() { if (!AC) return; const o = AC.createOscillator(), g = AC.crea
 
 // ===================== DÖNGÜ =====================
 let myDig = [], sendT = 0, hostT = 0, uiT = 0, pileT = 0, saveT = 8;
+const PFX = new Particles(scene);
 const gfx = makeGfx(renderer, scene, camera, { composer, env: .3, grade: { sat: 1.1, warm: .03 } });
 const clock = new THREE.Clock();
 function loop() {
@@ -374,15 +378,15 @@ window.DBG = { st, ME, pl, act, get blds() { return blds; }, get items() { retur
 
 // ===================== %100 LİSTESİ =====================
 const hasB = (t, n = 1) => blds.filter(b => b.tip === t).length >= n;
-setupKit({ game: 'igne', ad: 'Samanlıkta İğne', P, amac: 'Dev samanlığı kazıp samanı satın, makinelerle işleyin ve içinde saklı 6 iğneyi bulun.',
+setupKit({ game: 'igne', ad: 'Samanlıkta İğne', P, amac: 'Dev samanlığı kazıp samanı satın, makinelerle işleyin ve içinde saklı 24 iğneyi bulun.',
   ipuclari: ['Sol tık basılı: kaz. Taşıyabildiğin kadar saman alırsın, satış kutusuna götür.', 'Dükkândan daha iyi alet ve taşıma kabı al.', 'B: inşa. Jeneratör, kol, bant ve makinelerle samanı otomatik işle.', 'Kürekle dedektör bip sesi verir: hızlandıkça iğneye yaklaşıyorsun.'],
-  ctx: () => `$${Math.round(st.para)} · iğne ${st.needles.length}/6 · sipariş ${st.order} · alet ${ME.tool}`,
+  ctx: () => `$${Math.round(st.para)} · iğne ${st.needles.length}/24 · sipariş ${st.order} · alet ${ME.tool}`,
   goals: [
     { id: 'ilk', ad: 'İlk samanı sat', ok: () => st.kazanc > 0 }, { id: 'kurek', ad: 'Kürek al', ok: () => ME.tools.includes('kurek') }, { id: 'dirgen', ad: 'Altın dirgen', ok: () => ME.tools.includes('dirgen') },
     { id: 'kova', ad: 'Kova ile taşı', ok: () => ME.carryLv >= 2 }, { id: 'sepet', ad: 'Saman sepeti', ok: () => ME.carryLv >= 5 },
     { id: 'jen', ad: 'Jeneratör kur', ok: () => hasB('jen') }, { id: 'kol', ad: 'Kazıcı kol kur', ok: () => hasB('kol') || hasB('kolb') }, { id: 'bant', ad: 'Bantla otomatik sat', ok: () => hasB('bant') },
     { id: 'balya', ad: 'Balya makinesi', ok: () => hasB('balya') }, { id: 'kagit', ad: 'Kağıt rulo makinesi', ok: () => hasB('kagit') }, { id: 'drone', ad: 'Kazı dronu', ok: () => hasB('drone') },
-    { id: 'n1', ad: 'İlk iğneyi bul', ok: () => st.needles.length >= 1 }, { id: 'n3', ad: '3 iğne', ok: () => st.needles.length >= 3 }, { id: 'n6', ad: 'BÜTÜN İĞNELER', ok: () => st.needles.length >= 6 },
+    { id: 'n1', ad: 'İlk iğneyi bul', ok: () => st.needles.length >= 1 }, { id: 'n3', ad: '3 iğne', ok: () => st.needles.length >= 3 }, { id: 'n6', ad: '6 iğne', ok: () => st.needles.length >= 6 }, { id: 'n12', ad: '12 iğne', ok: () => st.needles.length >= 12 }, { id: 'n24', ad: 'BÜTÜN 24 İĞNE', ok: () => st.needles.length >= 24 }, { id: 'kepce', ad: 'Ekskavatör kepçesi', ok: () => ME.tools.includes('kepce') }, { id: 'vinc', ad: 'Kule vinç kur', ok: () => hasB('vinc') },
     { id: 'esya5', ad: '5 gömülü eşya çıkar', ok: () => (st.found || []).length >= 5 }, { id: 'sandik', ad: 'Hazine sandığını bul', ok: () => (st.found || []).some(i => TREAS[i].k === 6) }, { id: 'esya30', ad: 'Bütün gömülü eşyalar', ok: () => (st.found || []).length >= TREAS.length },
     { id: 'sip1', ad: 'İlk kamyon siparişi', ok: () => st.order >= 1 }, { id: 'sipAll', ad: 'Bütün siparişler', ok: () => st.order >= ORDERS.length },
     { id: 'bitti', ad: 'Samanlık bitti', ok: () => !!st.bitti },

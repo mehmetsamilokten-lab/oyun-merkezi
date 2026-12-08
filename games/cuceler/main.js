@@ -4,6 +4,7 @@ import { makeAvatar } from '../../shared/avatar.js';
 import { createRoom, Remotes, params, qs } from '../../shared/net.js';
 import { setupKit } from '../../shared/kit.js';
 import { makeGfx } from '../../shared/gfx.js';
+import { Particles } from '../../shared/fx.js';
 
 // ===================== DÜNYA VERİSİ =====================
 const ISL = [
@@ -188,7 +189,7 @@ function simHost(dt) {
   st.batik = (st.batik || 0) + st.enemies.filter(e => e.hp <= 0).length; st.enemies = st.enemies.filter(e => e.hp > 0);
 }
 function addHole() { SH.holes.push({ id: nid(), x: (Math.random() - .5) * (HW * 1.6), z: (Math.random() - .5) * (HL * 1.6) }); }
-function fireCannon() { const side = new THREE.Vector3(Math.cos(SH.yaw), 0, -Math.sin(SH.yaw)); const p = new THREE.Vector3(SH.x, 0, SH.z).add(new THREE.Vector3(Math.sin(SH.yaw), 0, Math.cos(SH.yaw)).multiplyScalar(ST.cannon[1])); let hit = null; for (const e of st.enemies) { const to = new THREE.Vector3(e.x - p.x, 0, e.z - p.z), along = to.dot(side), perp = to.clone().sub(side.clone().multiplyScalar(along)).length(); if (along > 0 && along < 70 && perp < 6) hit = e; } fx({ f: 'shot' }); if (hit) { hit.hp -= st.upg.top ? 2 : 1; fx({ f: 'toast', s: hit.hp <= 0 ? '💥 Korsan gemisi battı! Ganimet suda yüzüyor.' : '💥 İsabet!' }); if (hit.hp <= 0) { st.items.push({ id: nid(), k: 'sandik', x: hit.x, z: hit.z, mode: 'water' }, { id: nid(), k: 'altin', x: hit.x + 2, z: hit.z, mode: 'water' }); } } else fx({ f: 'splash', x: p.x + side.x * 40, z: p.z + side.z * 40 }); }
+function fireCannon() { { const cp = new THREE.Vector3(...ST.cannon.length ? [ST.cannon[0], DECK + 1, ST.cannon[1]] : [0, 0, 0]); shipG.localToWorld(cp); PFX.burst(cp.x, cp.y, cp.z, 'smoke', { n: 30, sp: 2.5 }); PFX.burst(cp.x, cp.y, cp.z, 'spark', { n: 20 }); } const side = new THREE.Vector3(Math.cos(SH.yaw), 0, -Math.sin(SH.yaw)); const p = new THREE.Vector3(SH.x, 0, SH.z).add(new THREE.Vector3(Math.sin(SH.yaw), 0, Math.cos(SH.yaw)).multiplyScalar(ST.cannon[1])); let hit = null; for (const e of st.enemies) { const to = new THREE.Vector3(e.x - p.x, 0, e.z - p.z), along = to.dot(side), perp = to.clone().sub(side.clone().multiplyScalar(along)).length(); if (along > 0 && along < 70 && perp < 6) hit = e; } fx({ f: 'shot' }); if (hit) { hit.hp -= st.upg.top ? 2 : 1; fx({ f: 'toast', s: hit.hp <= 0 ? '💥 Korsan gemisi battı! Ganimet suda yüzüyor.' : '💥 İsabet!' }); if (hit.hp <= 0) { st.items.push({ id: nid(), k: 'sandik', x: hit.x, z: hit.z, mode: 'water' }, { id: nid(), k: 'altin', x: hit.x + 2, z: hit.z, mode: 'water' }); } } else fx({ f: 'splash', x: p.x + side.x * 40, z: p.z + side.z * 40 }); }
 
 // ===================== AĞ =====================
 const remotes = new Remotes(scene, m => { const a = makeAvatar(m.c, m.n); addHat(a, 0xd02a2a); return a; });
@@ -300,7 +301,7 @@ function syncWorld(dt) {
   for (const s of ISL) s.sign.lookAt(camera.position);
 }
 const splashes = [];
-function splash(x, z) { const m = add(new THREE.CylinderGeometry(.5, 1.5, 4, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 }), x, 1, z); splashes.push({ m, t: 0 }); }
+function splash(x, z) { PFX.burst(x, .5, z, 'splash', { n: 40 }); const m = add(new THREE.CylinderGeometry(.5, 1.5, 4, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 }), x, 1, z); splashes.push({ m, t: 0 }); }
 function boom() { tone(80, .4, 'sawtooth', .2); }
 function swoosh() { tone(300, .1, 'triangle', .1); }
 
@@ -345,6 +346,7 @@ let AC; function tone(f, d, type = 'sine', v = .1) { try { AC = AC || new AudioC
 canvas.addEventListener('mousedown', e => { if (e.button === 0 && (input.locked || touch)) input.pressed.mouse_click = true; });
 
 // ===================== DÖNGÜ =====================
+const PFX = new Particles(scene);
 const gfx = makeGfx(renderer, scene, camera, { env: .35, bloom: [.25, .4, .95], grade: { sat: 1.18, warm: .03 } });
 const clock = new THREE.Clock(); let sendT = 0, hostT = 0, hudT = 0, saveT = 10;
 function loop() {

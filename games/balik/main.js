@@ -4,6 +4,7 @@ import { makeAvatar } from '../../shared/avatar.js';
 import { createRoom, Remotes, params, qs } from '../../shared/net.js';
 import { toast, hint, tone, chime, setupKit } from '../../shared/kit.js';
 import { makeGfx } from '../../shared/gfx.js';
+import { Particles } from '../../shared/fx.js';
 
 // ===================== İÇERİK =====================
 const FISH = [
@@ -185,7 +186,7 @@ function shotsTick(dt) {
   for (const s of shots) if (s.t > 3) scene.remove(s.m); for (let i = shots.length - 1; i >= 0; i--) if (shots[i].t > 3) shots.splice(i, 1);
 }
 function boom(p) { tone(60, .6, 'sawtooth', .25); for (let i = 0; i < 4; i++) splash(p.x + (Math.random() - .5) * 3, p.z + (Math.random() - .5) * 3); if (groundH(p.x, p.z) > -.3) return; if (st.boss && p.distanceTo(new THREE.Vector3(st.boss.x, 0, st.boss.z)) < 10) act({ a: 'hitboss', d: 12, by: room?.id, byn: P.name }); else { const n = 1 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) giveFish(makeFish(pickFish(pl.ada))); toast(`💥 ${n} balık havaya uçtu!`); } }
-const splashes = []; function splash(x, z) { const m = add(new THREE.CylinderGeometry(.4, 1.2, 3, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 }), x, .8, z); splashes.push({ m, t: 0 }); }
+const splashes = []; function splash(x, z) { PFX.burst(x, .3, z, 'splash', { n: 30 }); const m = add(new THREE.CylinderGeometry(.4, 1.2, 3, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 }), x, .8, z); splashes.push({ m, t: 0 }); }
 
 // ===================== HOST OLAYLARI =====================
 let flyT = 20, birdT = 90, nid = 1;
@@ -266,6 +267,7 @@ function syncVis(dt) {
 }
 
 // ===================== DÖNGÜ =====================
+const PFX = new Particles(scene);
 const gfx = makeGfx(renderer, scene, camera, { env: .15, bloom: [.2, .4, .97], grade: { sat: 1.2, con: 1.1, warm: .02 } }); renderer.toneMappingExposure = .85;
 const clock = new THREE.Clock(); let sendT = 0, hostT = 0, saveT = 10;
 invUI();

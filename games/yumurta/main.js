@@ -4,6 +4,7 @@ import { makeAvatar } from '../../shared/avatar.js';
 import { createRoom, Remotes, params, qs } from '../../shared/net.js';
 import { toast, hint, tone, chime, setupKit } from '../../shared/kit.js';
 import { makeGfx } from '../../shared/gfx.js';
+import { Particles } from '../../shared/fx.js';
 
 // ===================== İÇERİK =====================
 // Katmanlar (dıştan içe). ag: vuruş başına tedirginlik, val: satış değeri
@@ -99,11 +100,16 @@ function buildEgg(seed) {
   eggMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(VS, VS, VS), new THREE.MeshStandardMaterial({ roughness: .6 }), cells.length);
   eggMesh.castShadow = eggMesh.receiveShadow = true; const m = new THREE.Matrix4(), c = new THREE.Color();
   cells.forEach((i, k) => { m.setPosition(...cellPos(i).toArray()); eggMesh.setMatrixAt(k, m); c.setHex(LAY[vtype[i]].c).multiplyScalar(.85 + hash(i, 1, 2) * .3); eggMesh.setColorAt(k, c); });
+  // Performans: sadece dışarıdan görünen (komşusu boş) parçalar çizilir; kazdıkça içerisi açılır.
+  cells.forEach((i, k) => { if (!exposed(i)) eggMesh.setMatrixAt(k, zero); });
   eggMesh.computeBoundingSphere(); scene.add(eggMesh);
 }
+function nbrs(i) { const ix = i % NX - HX, iy = Math.floor(i / NX) % NY - HY, iz = Math.floor(i / NX / NY) - HX, o = []; for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const x = ix + a, y = iy + b, z = iz + c; o.push(Math.abs(x) > HX || Math.abs(y) > HY || Math.abs(z) > HX ? -1 : idx(x, y, z)); } return o; }
+function exposed(i) { return nbrs(i).some(n => n < 0 || hp[n] <= 0); }
+const _m4 = new THREE.Matrix4();
 function cellPos(i) { const ix = i % NX - HX, iy = Math.floor(i / NX) % NY - HY, iz = Math.floor(i / NX / NY) - HX; return new THREE.Vector3(EC.x + ix * VS, EC.y + iy * VS, EC.z + iz * VS); }
 const zero = new THREE.Matrix4().makeScale(0, 0, 0);
-function applyHp(i, v) { hp[i] = v; const k = vidx[i]; if (k < 0) return; if (v <= 0) eggMesh.setMatrixAt(k, zero); else { const c = new THREE.Color(LAY[vtype[i]].c).multiplyScalar((.55 + .45 * v / LAY[vtype[i]].hp) * (.85 + hash(i, 1, 2) * .3)); eggMesh.setColorAt(k, c); eggMesh.instanceColor.needsUpdate = true; } eggMesh.instanceMatrix.needsUpdate = true; }
+function applyHp(i, v) { hp[i] = v; const k = vidx[i]; if (k < 0) return; if (v <= 0) { eggMesh.setMatrixAt(k, zero); for (const n of nbrs(i)) if (n >= 0 && hp[n] > 0 && vidx[n] >= 0) eggMesh.setMatrixAt(vidx[n], _m4.makeTranslation(cellPos(n))); } else { const c = new THREE.Color(LAY[vtype[i]].c).multiplyScalar((.55 + .45 * v / LAY[vtype[i]].hp) * (.85 + hash(i, 1, 2) * .3)); eggMesh.setColorAt(k, c); eggMesh.instanceColor.needsUpdate = true; } eggMesh.instanceMatrix.needsUpdate = true; }
 function cellAt(x, y, z) { const ix = Math.round((x - EC.x) / VS), iy = Math.round((y - EC.y) / VS), iz = Math.round((z - EC.z) / VS); if (Math.abs(ix) > HX || Math.abs(iy) > HY || Math.abs(iz) > HX) return -1; return idx(ix, iy, iz); }
 const solid = (x, y, z) => { const i = cellAt(x, y, z); return i >= 0 && hp[i] > 0; };
 const heartGlow = new THREE.PointLight(0xff2040, 30, 8); heartGlow.position.copy(EC); scene.add(heartGlow);
@@ -139,7 +145,7 @@ function hostAct(m, from) {
 function simBots(dt) {
   for (const b of st.bots) {
     b.t -= dt; if (b.t > 0) continue;
-    if (b.k === 'botkazi') { b.t = 1.6; let best = -1, bd = 4.5; const by = 1.4; for (const i of cells) { if (hp[i] <= 0 || (vtype[i] !== 0 && vtype[i] !== 2)) continue; const p = cellPos(i), d = Math.hypot(p.x - b.x, p.y - by, p.z - b.z); if (d < bd) { bd = d; best = i; } } if (best >= 0) { b.hit = best; hostAct({ a: 'hit', i: best, d: 1 }, 'bot'); } else b.hit = -1; }
+    if (b.k === 'botkazi') { b.t = 1.6; let best = -1, bd = 4.5; const by = 1.4; for (const i of cells) { if (hp[i] <= 0 || (vtype[i] !== 0 && vtype[i] !== 2)) continue; const p = cellPos(i), d = Math.hypot(p.x - b.x, p.y - by, p.z - b.z); if (d < bd) { bd = d; best = i; } } if (best >= 0) { b.hit = best; hostAct({ a: 'hit', i: best, d: 1 }, 'bot'); const cp = cellPos(best); PFX.burst(cp.x, cp.y, cp.z, 'chips', { color: LAY[vtype[best]].c, n: 6 }); } else b.hit = -1; }
     else { b.t = 1; const got = []; for (const [id, d] of deb) { if (Math.hypot(d.x - b.x, d.z - b.z) < 7 && got.length < 4) got.push([id, d.t]); } if (got.length) { fx({ f: 'deb-', ids: got.map(g => g[0]) }); const by = {}; let v = 0; for (const [, t] of got) { v += LAY[t].val; by[t] = (by[t] || 0) + LAY[t].val; } for (const [t, vv] of Object.entries(by)) st.qp[+t] += vv; checkQuest(); fx({ f: 'gift', to: b.owner, v, n: '🤖 Robot', sessiz: true }); } }
   }
 }
@@ -167,7 +173,7 @@ function onFx(m) {
   if (m.f === 'got') { for (const t of m.l) if (ME.kova.length < ME.kap) ME.kova.push(t); tone(700, .08, 'triangle'); bucketUI(); saveMe(); }
   if (m.f === 'quest') { toast('✅ GÖREV TAMAM · ' + m.s); chime(); }
   if (m.f === 'outburst') { shakeT = 1.6; tone(50, 1.2, 'sawtooth', .3); toast('💢 NUMUNE ÖFKELENDİ! Kovalar döküldü!'); ME.ofke = 1; const d = pl.p.clone().sub(EC).setY(0).normalize(); pl.kb.copy(d.multiplyScalar(14)); pl.vy = 6; ME.kova = []; bucketUI(); saveMe(); }
-  if (m.f === 'boom') { shakeT = .6; tone(70, .7, 'sawtooth', .3); const p = new THREE.Vector3(m.x, m.y, m.z); booms.push({ m: add(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffaa33, transparent: true }), m.x, m.y, m.z), t: 0 }); if (pl.p.distanceTo(p) < 4) { pl.kb.copy(pl.p.clone().sub(p).setY(0).normalize().multiplyScalar(10)); pl.vy = 5; } }
+  if (m.f === 'boom') { PFX.burst(m.x, m.y, m.z, 'spark', { n: 40, sp: 8 }); PFX.burst(m.x, m.y, m.z, 'smoke', { n: 25, sp: 2 }); shakeT = .6; tone(70, .7, 'sawtooth', .3); const p = new THREE.Vector3(m.x, m.y, m.z); booms.push({ m: add(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffaa33, transparent: true }), m.x, m.y, m.z), t: 0 }); if (pl.p.distanceTo(p) < 4) { pl.kb.copy(pl.p.clone().sub(p).setY(0).normalize().multiplyScalar(10)); pl.vy = 5; } }
   if (m.f === 'end') endScreen(m.by);
   if (m.f === 'gift') { ME.para += m.v; ME.robotPara = (ME.robotPara || 0) + (m.sessiz ? m.v : 0); if (!m.sessiz) toast(`💸 ${m.n} sana $${m.v} gönderdi`); saveMe(); }
 }
@@ -231,7 +237,7 @@ function toolModel() {
   toolM.traverse(o => o.castShadow = false);
 }
 const ray = new THREE.Raycaster(); ray.far = 3.8; let swingT = 0, useCd = 0;
-function aim() { ray.setFromCamera({ x: 0, y: 0 }, camera); const h = ray.intersectObject(eggMesh).find(h => hp[cells[h.instanceId]] > 0); if (!h) return null; const i = cells[h.instanceId]; return { i, p: h.point, d: h.distance }; }
+function aim() { const o = camera.getWorldPosition(new THREE.Vector3()), d = camera.getWorldDirection(new THREE.Vector3()), p = new THREE.Vector3(); for (let t = .2; t <= 3.8; t += .05) { p.copy(o).addScaledVector(d, t); const i = cellAt(p.x, p.y, p.z); if (i >= 0 && hp[i] > 0) return { i, p: p.clone(), d: t }; } return null; }
 function useTool(dt) {
   useCd -= dt; swingT = Math.max(0, swingT - dt * 4); toolM.rotation.x = -Math.sin(swingT * Math.PI) * 1.1;
   const t = ME.tools[ME.sel]; if (!t) return; const T = TOOLS[t.id]; const a = aim();
@@ -245,7 +251,7 @@ function useTool(dt) {
   if (input.held.mouse && useCd <= 0) {
     useCd = .32; swingT = 1;
     if (!T.can.includes(ty)) { tone(160, .08, 'square'); return; }
-    tone(ty === 0 ? 420 : 260 + Math.random() * 60, .06, 'square', .06); act({ a: 'hit', i: a.i, d: T.dmg });
+    tone(ty === 0 ? 420 : 260 + Math.random() * 60, .06, 'square', .06); act({ a: 'hit', i: a.i, d: T.dmg }); PFX.burst(a.p.x, a.p.y, a.p.z, 'chips', { color: LAY[ty].c, n: 8 }); if (ty === 3 || ty === 7) PFX.burst(a.p.x, a.p.y, a.p.z, 'splash', { color: 0xc01020, n: 10, up: 2 });
     t.dur--; if (t.dur <= 0) { toast(`💥 ${T.ad} kırıldı!`); ME.tools.splice(ME.sel, 1); ME.sel = 0; toolModel(); } invUI(); saveMe();
   }
 }
@@ -307,6 +313,7 @@ function syncVis(dt) {
 }
 
 // ===================== DÖNGÜ =====================
+const PFX = new Particles(scene);
 const gfx = makeGfx(renderer, scene, camera, { env: .2, bloom: [.35, .4, .95], grade: { vig: .5, con: 1.12, warm: -.02 } });
 const clock = new THREE.Clock(); let sendT = 0, hostT = 0, vxT = 0, saveT = 10, qT = 0;
 invUI(); bucketUI(); toolModel();
