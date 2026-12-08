@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { Input } from '../../shared/input.js';
-import { makeAvatar } from '../../shared/avatar.js';
-import { createRoom, Remotes, params, qs } from '../../shared/net.js';
-import { setupKit } from '../../shared/kit.js';
-import { makeGfx } from '../../shared/gfx.js';
-import { Particles } from '../../shared/fx.js';
-import { place as placeModel, scatter } from '../../shared/models.js';
+import { Input } from '../../shared/input.js?v=0912-0117';
+import { makeAvatar } from '../../shared/avatar.js?v=0912-0117';
+import { createRoom, Remotes, params, qs } from '../../shared/net.js?v=0912-0117';
+import { setupKit } from '../../shared/kit.js?v=0912-0117';
+import { makeGfx } from '../../shared/gfx.js?v=0912-0117';
+import { Particles } from '../../shared/fx.js?v=0912-0117';
+import { place as placeModel, scatter } from '../../shared/models.js?v=0912-0117';
 
 // ===================== DÜNYA VERİSİ =====================
 const ISL = [

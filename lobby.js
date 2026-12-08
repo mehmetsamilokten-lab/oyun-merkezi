@@ -4,16 +4,16 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { GAMES } from './games.js';
-import { Input, TPController } from './shared/input.js';
-import { makeAvatar } from './shared/avatar.js';
-import { createRoom, Remotes, params, saveProfile, qs } from './shared/net.js';
-import { goalPct } from './shared/kit.js';
-import { setupFun } from './lobby-fun.js';
-import { V } from './ver.js';
+import { GAMES } from './games.js?v=0912-0117';
+import { Input, TPController } from './shared/input.js?v=0912-0117';
+import { makeAvatar } from './shared/avatar.js?v=0912-0117';
+import { createRoom, Remotes, params, saveProfile, qs } from './shared/net.js?v=0912-0117';
+import { goalPct } from './shared/kit.js?v=0912-0117';
+import { setupFun } from './lobby-fun.js?v=0912-0117';
+import { V } from './ver.js?v=0912-0117';
 // Sürüm kontrolü: tarayıcı eski dosyaları önbellekte tutuyorsa uyar
 { const b = document.createElement('div'); b.style.cssText = 'position:fixed;left:12px;bottom:8px;z-index:30;font:600 11px system-ui;color:#8a7a5a;opacity:.8'; b.textContent = 'sürüm ' + V; document.body.appendChild(b);
-  fetch('version.json?' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => { if (j.v !== V) { const u = document.createElement('div'); u.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:99;background:#e0a030;color:#2a1a00;padding:10px 16px;border-radius:12px;font:800 15px system-ui;box-shadow:0 6px 20px #0005;cursor:pointer'; u.textContent = '🔄 Yeni sürüm var! Dokun ve yenile (olmazsa Mac: Cmd+Shift+R)'; u.onclick = () => location.reload(); document.body.appendChild(u); } }).catch(() => {}); }
+  fetch('version.json?' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => { if (j.v !== V) { const u = document.createElement('div'); u.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:99;background:#e0a030;color:#2a1a00;padding:10px 16px;border-radius:12px;font:800 15px system-ui;box-shadow:0 6px 20px #0005;cursor:pointer'; u.textContent = '🔄 Yeni sürüm var! Dokun ve yenile (olmazsa Mac: Cmd+Shift+R)'; u.onclick = () => { const q = new URLSearchParams(location.search); q.set('r', Date.now()); location.href = location.pathname + '?' + q; }; if (!new URLSearchParams(location.search).get('r')) setTimeout(() => u.onclick(), 2500); document.body.appendChild(u); } }).catch(() => {}); }
 
 // ---------- Ölçüler ----------
 const R = 22, H = 16, CW = 16, Z0 = -Math.sqrt(R * R - (CW / 2) ** 2);

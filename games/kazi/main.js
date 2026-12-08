@@ -1,5 +1,5 @@
-import { createRoom, params, qs } from '../../shared/net.js';
-import { setupKit } from '../../shared/kit.js';
+import { createRoom, params, qs } from '../../shared/net.js?v=0912-0117';
+import { setupKit } from '../../shared/kit.js?v=0912-0117';
 // ===================== İÇERİK =====================
 const DEBT = 10_000_000;
 const TICKETS = [

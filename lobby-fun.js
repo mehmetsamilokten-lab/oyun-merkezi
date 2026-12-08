@@ -1,7 +1,7 @@
 // Lobi etkileşimleri: atari makinelerinde mini oyunlar (rekor tablosu odayla paylaşılır), çeşmeye dilek parası,
 // banka oturma, bitki sallama, dron çağırma, tekmelenebilir toplar.
 import * as THREE from 'three';
-import { Particles } from './shared/fx.js';
+import { Particles } from './shared/fx.js?v=0912-0117';
 
 export function setupFun({ scene, getMe, input, toast, room, P, FR, audio }) {
   const pfx = new Particles(scene, 600);

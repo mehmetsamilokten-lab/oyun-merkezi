@@ -1,6 +1,6 @@
 <!DOCTYPE html><html><body style="margin:0"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
-import * as THREE from 'three'; import { place } from '../shared/models.js';
+import * as THREE from 'three'; import { place } from '../shared/models.js?v=0912-0117';
 const q = new URLSearchParams(location.search), names = (q.get('m') || 'car/police').split(',');
 const r = new THREE.WebGLRenderer(); r.setSize(innerWidth, innerHeight); document.body.appendChild(r.domElement);
 const s = new THREE.Scene(); s.background = new THREE.Color(0xbbccdd); s.add(new THREE.HemisphereLight(0xffffff, 0x666666, 2)); const d = new THREE.DirectionalLight(0xffffff, 2); d.position.set(3, 5, 4); s.add(d);

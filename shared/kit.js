@@ -1,6 +1,9 @@
 // Ortak oyun araçları: HUD, ses, modal, lobiye dönüş, host-otoriter ağ yardımcıları.
-// Kullanım: import { $, toast, hint, tone, chime, Modal, lobbyButton, HostSync } from '../../shared/kit.js';
-import { createRoom, qs } from './net.js';
+// Kullanım: import { $, toast, hint, tone, chime, Modal, lobbyButton, HostSync } from '../../shared/kit.js?v=0912-0117';
+import { createRoom, qs } from './net.js?v=0912-0117';
+import { V } from '../ver.js?v=0912-0117';
+// Yeni sürüm yayınlandıysa (tarayıcı eski dosyayı tutuyorsa) sayfayı taze adresle yeniden aç
+fetch(new URL('../version.json', import.meta.url).href + '?' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => { if (j.v !== V && V !== 'dev') { const q = new URLSearchParams(location.search); if (q.get('r')) return; q.set('r', Date.now()); location.replace(location.pathname + '?' + q); } }).catch(() => {});
 
 export const $ = id => document.getElementById(id);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

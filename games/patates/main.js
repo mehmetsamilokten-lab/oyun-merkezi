@@ -3,9 +3,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { createRoom, params, qs } from '../../shared/net.js';
-import { setupKit } from '../../shared/kit.js';
-import { makeGfx } from '../../shared/gfx.js';
+import { createRoom, params, qs } from '../../shared/net.js?v=0912-0117';
+import { setupKit } from '../../shared/kit.js?v=0912-0117';
+import { makeGfx } from '../../shared/gfx.js?v=0912-0117';
 
 // ===================== DENGE =====================
 const PILE = 600;                    // ekipçe soyulacak patates

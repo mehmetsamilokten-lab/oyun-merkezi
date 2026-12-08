@@ -3,12 +3,12 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { Input } from '../../shared/input.js';
-import { makeAvatar } from '../../shared/avatar.js';
-import { createRoom, Remotes, params, qs } from '../../shared/net.js';
-import { setupKit } from '../../shared/kit.js';
-import { makeGfx } from '../../shared/gfx.js';
-import { Particles } from '../../shared/fx.js';
+import { Input } from '../../shared/input.js?v=0912-0117';
+import { makeAvatar } from '../../shared/avatar.js?v=0912-0117';
+import { createRoom, Remotes, params, qs } from '../../shared/net.js?v=0912-0117';
+import { setupKit } from '../../shared/kit.js?v=0912-0117';
+import { makeGfx } from '../../shared/gfx.js?v=0912-0117';
+import { Particles } from '../../shared/fx.js?v=0912-0117';
 
 // ===================== DENGE =====================
 const PER_M3 = 1000, PRICE = .02;           // 1 m³ = 1000 saman, saman başı $

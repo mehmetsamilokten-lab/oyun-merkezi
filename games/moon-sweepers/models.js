@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { add, glow, canvasTex, heightAt } from './world.js';
+import { add, glow, canvasTex, heightAt } from './world.js?v=0912-0117';
 
 const M = {
   white: new THREE.MeshStandardMaterial({ color: 0xf2f2f0, roughness: .45 }),
