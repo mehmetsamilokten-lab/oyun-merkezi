@@ -1,4 +1,40 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
+
+// Animasyonlu insan modeli (Quaternius Universal Animation Library, CC0). Bir kez yüklenir, her avatar kopyalar.
+let CHAR = null;
+const charP = new Promise(res => new GLTFLoader().load(new URL('../assets/char/insan.glb', import.meta.url).href, g => { CHAR = g; res(g); }, undefined, () => res(null)));
+function upgrade(g, color, helmet) {
+  charP.then(src => {
+    if (!src) return;
+    const m = skClone(src.scene), h = 1.78; m.scale.setScalar(1.75 / h); // model metre ölçeğinde (~1.78 m)
+    const tint = new THREE.Color(color);
+    m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; o.material = o.material.clone(); if (o.material.name === 'M_Main') { o.material.color.copy(helmet ? new THREE.Color(0xeeeef2) : tint); o.material.roughness = .5; } else { o.material.color.copy(helmet ? tint : tint.clone().multiplyScalar(.35)); } } });
+    g.children.forEach(c => { if (c.isMesh || (c.isGroup && c !== g.hand?.parent)) c.visible = false; });
+    for (const p of Object.values(g.parts)) p.visible = false;
+    g.add(m); g.model = m;
+    const bones = {}; m.traverse(o => { if (o.isBone) bones[o.name] = o; });
+    if (bones.hand_r && g.hand) { const hp = new THREE.Group(); bones.hand_r.add(hp); hp.scale.setScalar(h / 1.75); hp.add(g.hand); g.hand.position.set(0, .05, 0); }
+    if (helmet && bones.head) { const gl = new THREE.Mesh(new THREE.SphereGeometry(.2 * h / 1.75, 20, 14), new THREE.MeshPhysicalMaterial({ color: 0xbfe8ff, transparent: true, opacity: .25, roughness: 0, clearcoat: 1 })); gl.position.y = .1 * h / 1.75; bones.head.add(gl); }
+    const mixer = new THREE.AnimationMixer(m), acts = {};
+    for (const c of src.animations) acts[c.name] = mixer.clipAction(c);
+    let cur = null; const play = (n, f = .25) => { const a = acts[n] || acts.Idle_Loop; if (!a || a === cur) return; a.reset().setEffectiveWeight(1).fadeIn(f).play(); if (cur) cur.fadeOut(f); cur = a; };
+    for (const n of ['Jump_Start', 'Jump_Land', 'Interact', 'PickUp_Table', 'Punch_Jab', 'Hit_Chest', 'Roll', 'Death01']) if (acts[n]) { acts[n].setLoop(THREE.LoopOnce); acts[n].clampWhenFinished = true; }
+    play('Idle_Loop', 0);
+    g.play = n => play(n);
+    let once = 0;
+    g.animate = (dt, speed = 0, acting, msg) => {
+      const want = msg?.anim || g.anim;
+      if (once > 0) once -= dt;
+      else if (want) play(want);
+      else if (acting) { play('Interact', .15); once = .6; }
+      else play(speed < .3 ? 'Idle_Loop' : speed < 3.2 ? 'Walk_Loop' : speed < 6.5 ? 'Jog_Fwd_Loop' : 'Sprint_Loop');
+      const k = speed < .3 ? 1 : speed < 3.2 ? speed / 1.6 : speed < 6.5 ? speed / 4 : speed / 7; if (cur) cur.timeScale = Math.max(.6, Math.min(1.6, k));
+      mixer.update(dt);
+    };
+  });
+}
 
 export function nameTag(text, color = '#fff') {
   const c = document.createElement('canvas'); c.width = 512; c.height = 112;
@@ -52,5 +88,6 @@ export function makeAvatar(color = '#ff7a3d', name = '', { helmet = false } = {}
     else armR.rotation.x = sw * 0.8;
     body.position.y = 1.08 + Math.abs(Math.sin(ph)) * 0.06 * s + Math.sin(performance.now() / 600) * 0.015;
   };
+  upgrade(g, color, helmet);
   return g;
 }

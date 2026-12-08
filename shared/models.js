@@ -2,6 +2,7 @@
 // place(parent, 'car/police', { pos:[x,y,z], rotY, h:1.6 | len:4.2 | w:2 | s:1, color:0xff0000 }) → hemen bir Group döner, model gelince içine eklenir.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
 const BASE = new URL('../assets/', import.meta.url).href;
 const loader = new GLTFLoader();
@@ -9,7 +10,7 @@ const cache = new Map();
 export function load(name) {
   if (!cache.has(name)) cache.set(name, new Promise((res, rej) => loader.load(BASE + name + '.glb', g => {
     g.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material) o.material.side = THREE.FrontSide; } });
-    res(g.scene);
+    g.scene.userData.anims = g.animations; res(g.scene);
   }, undefined, e => { console.warn('model yok', name, e?.message); rej(e); })));
   return cache.get(name);
 }
@@ -25,9 +26,11 @@ export function fit(obj, o = {}) {
   if (o.center) { const b2 = new THREE.Box3().setFromObject(obj), c = b2.getCenter(new THREE.Vector3()); obj.position.x -= c.x; obj.position.z -= c.z; }
   return obj;
 }
+// İskeletli modeli sabit (bağ pozu) modele çevir: ölçek sorunlarını önler, daha hızlıdır
+function bake(src) { const out = new THREE.Group(); src.updateMatrixWorld(true); src.traverse(o => { if (o.isMesh) { const m = new THREE.Mesh(o.geometry, o.material); m.castShadow = m.receiveShadow = true; if (!o.isSkinnedMesh) o.matrixWorld.decompose(m.position, m.quaternion, m.scale); else m.rotation.x = -Math.PI / 2; out.add(m); } }); return out; }
 export function place(parent, name, o = {}) {
   const g = new THREE.Group(); if (o.pos) g.position.set(...o.pos); if (o.rotY) g.rotation.y = o.rotY; parent.add(g);
-  load(name).then(src => { const m = src.clone(true); fit(m, o); if (o.color) m.traverse(x => { if (x.isMesh) { x.material = x.material.clone(); x.material.color.multiply(new THREE.Color(o.color)); } }); if (o.noShadow) m.traverse(x => { if (x.isMesh) x.castShadow = false; }); g.add(m); g.userData.ready = true; o.onLoad?.(m, g); }).catch(() => o.fallback && g.add(o.fallback()));
+  load(name).then(src => { const m = o.static ? bake(src) : skClone(src); m.traverse(x => { if (x.isSkinnedMesh) x.frustumCulled = false; }); fit(m, o); if (o.color) m.traverse(x => { if (x.isMesh) { x.material = x.material.clone(); x.material.color.multiply(new THREE.Color(o.color)); } }); if (o.noShadow) m.traverse(x => { if (x.isMesh) x.castShadow = false; }); g.add(m); g.userData.ready = true; o.onLoad?.(m, g); }).catch(() => o.fallback && g.add(o.fallback()));
   return g;
 }
 // Çok sayıda aynı model için (ağaç, kaya): tek seferde birleştirilmiş InstancedMesh'ler

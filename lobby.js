@@ -287,7 +287,7 @@ GAMES.forEach((G, i) => {
 
 // ---------- Oyuncu ----------
 const P = params();
-const input = new Input(canvas, [{ act: 'jump', label: 'ZIPLA', size: 86 }, { act: 'key_KeyE', label: 'E', size: 70, right: 130, bottom: 30 }, { act: 'key_KeyQ', label: 'DRON', size: 56, right: 30, bottom: 130 }]);
+const input = new Input(canvas, [{ act: 'jump', label: 'ZIPLA', size: 86 }, { act: 'key_KeyE', label: 'E', size: 70, right: 130, bottom: 30 }, { act: 'key_KeyQ', label: 'DRON', size: 56, right: 30, bottom: 130 }, { act: 'key_KeyG', label: 'DANS', size: 56, right: 100, bottom: 130 }]);
 input.blocked = true;
 let me = null, ctrl = null;
 function collide(p) {
@@ -397,7 +397,7 @@ function loop() {
     { const f = fun.tick(dt, drones); droneBusy = f.droneBusy; if (!hint) hint = f.hint; }
     if (hint !== lastHint) { hintEl.textContent = hint; hintEl.classList.toggle('on', !!hint); lastHint = hint; }
     sendT -= dt;
-    if (room && sendT <= 0) { sendT = 1 / 12; room.send({ t: 'p', id: room.id, n: P.name, c: P.color, x: +me.position.x.toFixed(2), y: +me.position.y.toFixed(2), z: +me.position.z.toFixed(2), r: +me.rotation.y.toFixed(2), a: 0 }); }
+    if (room && sendT <= 0) { sendT = 1 / 12; room.send({ t: 'p', id: room.id, n: P.name, c: P.color, x: +me.position.x.toFixed(2), y: +me.position.y.toFixed(2), z: +me.position.z.toFixed(2), r: +me.rotation.y.toFixed(2), a: 0, anim: me.anim || undefined }); }
   } else {
     const a = U.t.value * 0.08; camera.position.set(Math.sin(a) * 15, 7, Math.cos(a) * 15); camera.lookAt(0, 6, 0);
   }

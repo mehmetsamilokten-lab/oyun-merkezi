@@ -91,7 +91,10 @@ export function setupFun({ scene, getMe, input, toast, room, P, FR, audio }) {
       if (me) {
         let best = null, bd = 1e9; for (const it of items) { const d = Math.hypot(me.position.x - it.x, me.position.z - it.z); if (d < it.r && !(it.rIn && d < it.rIn) && d < bd) { bd = d; best = it; } }
         if (best) { hint = (best.key ? '' : 'E · ') + best.label(); if (input.took(best.key || 'key_KeyE')) best.fn(); }
-        if (sitting) { me.position.set(sitting.x, -.35, sitting.z); me.rotation.y = sitting.a + Math.PI; if (input.move.x || input.move.y) { sitting = null; me.position.y = 0; } }
+        if (sitting) { me.position.set(sitting.x, .05, sitting.z); me.rotation.y = sitting.a + Math.PI; me.anim = 'Sitting_Idle_Loop'; if (input.move.x || input.move.y) { sitting = null; me.position.y = 0; me.anim = null; } }
+        else if (me.anim === 'Sitting_Idle_Loop') me.anim = null;
+        if (input.took('key_KeyG')) { me.anim = me.anim === 'Dance_Loop' ? null : 'Dance_Loop'; if (me.anim) toast('💃 Dans! (G ile dur, yürüyünce biter)'); }
+        if (me.anim === 'Dance_Loop' && (input.move.x || input.move.y)) me.anim = null;
         for (const b of balls) { const d = b.m.position.clone().setY(0).sub(me.position.clone().setY(0)); const l = d.length(); if (l < .95) { b.v.add(d.normalize().multiplyScalar(9)); b.v.y = 3.5; tone(140, .08, 'sine', .15); }
           b.v.y -= 15 * dt; b.m.position.addScaledVector(b.v, dt); if (b.m.position.y < .45) { b.m.position.y = .45; b.v.y = Math.abs(b.v.y) * .5; if (b.v.y < .5) b.v.y = 0; } b.v.x *= Math.pow(.4, dt); b.v.z *= Math.pow(.4, dt);
           const r = Math.hypot(b.m.position.x, b.m.position.z); if (r < FR + .5) { const n = b.m.position.clone().setY(0).normalize(); b.m.position.x = n.x * (FR + .5); b.m.position.z = n.z * (FR + .5); b.v.reflect(n).multiplyScalar(.8); }
