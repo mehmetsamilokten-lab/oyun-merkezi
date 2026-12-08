@@ -5,6 +5,7 @@ import { createRoom, Remotes, params, qs } from '../../shared/net.js';
 import { setupKit } from '../../shared/kit.js';
 import { makeGfx } from '../../shared/gfx.js';
 import { Particles } from '../../shared/fx.js';
+import { place as placeModel, scatter } from '../../shared/models.js';
 
 // ===================== DÜNYA VERİSİ =====================
 const ISL = [
@@ -62,9 +63,13 @@ for (const s of ISL) {
   for (let i = 0; i < pp.count; i++) { const x = pp.getX(i) + s.x, z = pp.getZ(i) + s.z, h = islandH(x, z); pp.setY(i, Math.max(h, -3)); const c = h < .6 ? [.93, .85, .6] : s.tip === 'mantar' ? [.45, .35, .55] : [.35, .65, .3]; col.push(...c); }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
   const m = add(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 }), s.x, 0, s.z);
-  for (let k = 0; k < s.r / 3; k++) { const a = hash(k, s.x) * 6.28, d = hash(s.z, k) * s.r * .7, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d, y = islandH(x, z); if (y < .8) continue; const tr = add(new THREE.CylinderGeometry(.2, .3, 6, 7), new THREE.MeshStandardMaterial({ color: 0x8a6a40 }), x, y + 3, z); for (let j = 0; j < 5; j++) { const l = add(new THREE.ConeGeometry(.5, 3.2, 4), new THREE.MeshStandardMaterial({ color: s.tip === 'mantar' ? 0x9a5ab0 : 0x2f9a40, flatShading: true }), x + Math.cos(j * 1.3) * 1.1, y + 6, z + Math.sin(j * 1.3) * 1.1); l.rotation.set(Math.sin(j * 1.3) * 1.2, 0, -Math.cos(j * 1.3) * 1.2); } }
+  { const P1 = [], P2 = [], RK = [], GR = []; for (let k = 0; k < s.r / 1.6; k++) { const a = hash(k, s.x) * 6.28, d = hash(s.z, k) * s.r * .78, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d, y = islandH(x, z); if (y < .4) { if (y > -.6) RK.push([x, y - .2, z, a, .8 + hash(k, 3) * .8]); continue; } (k % 2 ? P1 : P2).push([x, y - .1, z, a * 3, .8 + hash(k, 7) * .5]); if (k % 3 === 0) GR.push([x + 2, islandH(x + 2, z) - .05, z + 1, a, 1]); }
+    scatter(scene, 'pirate/palm-straight', P1, { h: 6.5 }); scatter(scene, 'pirate/palm-bend', P2, { h: 6 }); scatter(scene, 'pirate/rocks-sand-a', RK, { len: 3 }); scatter(scene, 'pirate/grass-plant', GR, { h: 1, noShadow: true });
+    const ang = Math.atan2(-s.z, -s.x), dx = s.x + Math.cos(ang) * (s.r * .95), dz = s.z + Math.sin(ang) * (s.r * .95); placeModel(scene, 'pirate/structure-platform-dock', { pos: [dx, -.6, dz], rotY: -ang + Math.PI / 2, len: 7 }); }
   const sign = add(new THREE.PlaneGeometry(6, 1.2), new THREE.MeshBasicMaterial({ map: ctex(512, 100, (x, w, h) => { x.fillStyle = '#6a3a1a'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffe9b0'; x.font = '900 56px system-ui'; x.textAlign = 'center'; x.fillText(s.ad, w / 2, 70); }), side: THREE.DoubleSide }), s.x, islandH(s.x, s.z) + 7, s.z);
   s.sign = sign;
+  if (s.tip === 'tuccar') placeModel(scene, 'pirate/structure', { pos: [s.x - 8, islandH(s.x - 8, s.z + 4), s.z + 4], len: 6 });
+  if (s.tip === 'hazine') { placeModel(scene, 'pirate/tower-complete-large', { pos: [s.x + 10, islandH(s.x + 10, s.z - 6), s.z - 6], h: 14 }); placeModel(scene, 'pirate/chest', { pos: [s.x, islandH(s.x, s.z), s.z + 2.5], len: 2.2 }); placeModel(scene, 'pirate/ship-wreck', { pos: [s.x - s.r - 6, -1.5, s.z + 6], rotY: .6, len: 16 }); }
   if (s.tip === 'tuccar') { add(new THREE.BoxGeometry(6, 3, 4), new THREE.MeshStandardMaterial({ color: 0xa86a3a }), s.x, islandH(s.x, s.z) + 1.5, s.z - 3); add(new THREE.ConeGeometry(4.6, 2, 4), new THREE.MeshStandardMaterial({ color: 0xc83a2a }), s.x, islandH(s.x, s.z) + 4, s.z - 3).rotation.y = Math.PI / 4; }
   if (s.tip === 'maymun') { const go = new THREE.Group(); go.position.set(s.x + 6, islandH(s.x + 6, s.z), s.z); scene.add(go); add(new THREE.SphereGeometry(1.4, 16, 12), new THREE.MeshStandardMaterial({ color: 0x3a2a22 }), 0, 1.6, 0, go); add(new THREE.SphereGeometry(.7, 12, 10), new THREE.MeshStandardMaterial({ color: 0x2a1e18 }), 0, 3.1, .3, go); add(new THREE.SphereGeometry(.4, 10, 8), new THREE.MeshStandardMaterial({ color: 0x8a6a5a }), 0, 3, .85, go); s.goril = go; }
   if (s.tip === 'ari') { const hv = add(new THREE.SphereGeometry(1, 12, 10), new THREE.MeshStandardMaterial({ color: 0xd9a020 }), s.x - 4, islandH(s.x - 4, s.z) + 4.5, s.z); hv.scale.y = 1.3; s.kovan = hv; }
@@ -75,21 +80,22 @@ const wood = ctex(256, 256, (x, w, h) => { for (let i = 0; i < h; i += 16) { x.f
 const woodM = new THREE.MeshStandardMaterial({ map: wood, roughness: .8 }), darkW = new THREE.MeshStandardMaterial({ color: 0x4a2c16, roughness: .8 }), metal = new THREE.MeshStandardMaterial({ color: 0x6a6e74, metalness: .7, roughness: .35 });
 function shipMesh(enemy) {
   const g = new THREE.Group();
+  if (enemy) { placeModel(g, 'pirate/ship-pirate-large', { pos: [0, -1.4, 0], len: 15 }); return g; }
   const hullShape = new THREE.Shape(); hullShape.moveTo(-HW - .2, 0); hullShape.lineTo(HW + .2, 0); hullShape.lineTo(HW - .6, -1.8); hullShape.lineTo(-HW + .6, -1.8); hullShape.closePath();
   const hull = add(new THREE.ExtrudeGeometry(hullShape, { depth: HL * 2, bevelEnabled: false }), enemy ? new THREE.MeshStandardMaterial({ color: 0x2a2a30 }) : darkW, 0, DECK, -HL, g);
   add(new THREE.ConeGeometry(HW + .2, 3.4, 4, 1).rotateX(Math.PI / 2).rotateZ(Math.PI / 4), enemy ? new THREE.MeshStandardMaterial({ color: 0x2a2a30 }) : darkW, 0, DECK - .9, HL + 1.6, g).scale.set(1, .55, 1);
   add(new THREE.BoxGeometry(HW * 2, .15, HL * 2), woodM, 0, DECK, 0, g);
   for (const s of [-1, 1]) add(new THREE.BoxGeometry(.15, .7, HL * 2), darkW, s * HW, DECK + .35, 0, g);
   add(new THREE.BoxGeometry(HW * 2, .7, .15), darkW, 0, DECK + .35, -HL, g);
-  add(new THREE.CylinderGeometry(.18, .22, 9, 10), darkW, 0, DECK + 4.5, 1, g);
+  const mast0 = add(new THREE.CylinderGeometry(.18, .22, 9, 10), darkW, 0, DECK + 4.5, 1, g); if (!enemy) { placeModel(g, 'pirate/mast-ropes', { pos: [0, DECK, 1], h: 10, onLoad: () => mast0.visible = false }); placeModel(g, 'pirate/flag-pirate-high-pennant', { pos: [0, DECK + 9.6, 1], h: 2.2 }); for (const [bx, bz] of [[-1.7, 5.2], [1.6, 5.4], [-1.8, -6.2]]) placeModel(g, 'pirate/barrel', { pos: [bx, DECK, bz], h: .9 }); }
   if (enemy) { add(new THREE.PlaneGeometry(4, 4.5), new THREE.MeshStandardMaterial({ color: 0x111111, side: THREE.DoubleSide }), 0, DECK + 5, 1.3, g); add(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshBasicMaterial({ map: ctex(64, 64, x => { x.font = '52px system-ui'; x.fillText('☠', 4, 52); }), transparent: true, side: THREE.DoubleSide }), 0, DECK + 5.4, 1.32, g); return g; }
   // istasyonlar
   const wh = new THREE.Group(); wh.position.set(ST.wheel[0], DECK + 1.2, ST.wheel[1]); g.add(wh); add(new THREE.TorusGeometry(.55, .06, 8, 20), darkW, 0, 0, 0, wh); for (let i = 0; i < 8; i++) add(new THREE.BoxGeometry(.05, 1.3, .05), darkW, 0, 0, 0, wh).rotation.z = i * Math.PI / 4; add(new THREE.BoxGeometry(.3, 1.2, .3), darkW, 0, -.7, -.15, wh); g.userData.wheel = wh;
   add(new THREE.BoxGeometry(1.4, 1, 1), metal, ST.motor[0], DECK + .5, ST.motor[1], g); add(new THREE.CylinderGeometry(.12, .12, 1.4), metal, .45, DECK + 1.4, ST.motor[1] - .2, g); g.userData.mlamp = add(new THREE.SphereGeometry(.12, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff3030 }), -.4, DECK + 1.05, ST.motor[1] + .5, g);
   add(new THREE.CylinderGeometry(.35, .35, .8, 14).rotateZ(Math.PI / 2), metal, ST.anchor[0], DECK + .5, ST.anchor[1], g); g.userData.alamp = add(new THREE.CylinderGeometry(.22, .22, .12, 14), new THREE.MeshBasicMaterial({ color: 0xff3030 }), ST.anchor[0] + .7, DECK + .5, ST.anchor[1], g);
   add(new THREE.BoxGeometry(1, .9, 1), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, metalness: .5 }), ST.stove[0], DECK + .45, ST.stove[1], g); g.userData.fire = add(new THREE.SphereGeometry(.2, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff7a1a }), ST.stove[0], DECK + 1, ST.stove[1], g);
-  const can = add(new THREE.CylinderGeometry(.22, .3, 1.6, 12).rotateZ(Math.PI / 2), metal, ST.cannon[0] + .2, DECK + .7, ST.cannon[1], g);
-  add(new THREE.BoxGeometry(1, .8, .9), woodM, ST.crate[0], DECK + .4, ST.crate[1], g);
+  const can = add(new THREE.CylinderGeometry(.22, .3, 1.6, 12).rotateZ(Math.PI / 2), metal, ST.cannon[0] + .2, DECK + .7, ST.cannon[1], g); if (!enemy) placeModel(g, 'pirate/cannon', { pos: [ST.cannon[0] + .3, DECK, ST.cannon[1]], rotY: Math.PI / 2, len: 2, onLoad: () => can.visible = false });
+  const cr0 = add(new THREE.BoxGeometry(1, .8, .9), woodM, ST.crate[0], DECK + .4, ST.crate[1], g); if (!enemy) placeModel(g, 'pirate/crate', { pos: [ST.crate[0], DECK, ST.crate[1]], h: .9, onLoad: () => cr0.visible = false });
   for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(.8, .08, .1), darkW, 0, DECK - .2 - i * .45, -HL - .05, g);
   const wl = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2 - .1, HL * 2 - .1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2a8ad0, transparent: true, opacity: .6 })); wl.position.y = DECK - .3; g.add(wl); g.userData.waterL = wl;
   return g;

@@ -4,6 +4,7 @@ import { makeAvatar } from '../../shared/avatar.js';
 import { createRoom, Remotes, params, qs } from '../../shared/net.js';
 import { setupKit } from '../../shared/kit.js';
 import { makeGfx } from '../../shared/gfx.js';
+import { place as placeModel, scatter } from '../../shared/models.js';
 
 // ===================== ŞEHİR VERİSİ =====================
 const B = 40, R = 12, N = 8, CITY = N * B + (N + 1) * R; // blok, yol, blok sayısı
@@ -58,16 +59,19 @@ const colliders = []; // {x,z,hx,hz}
 const facade = (col, win) => ctex(128, 256, (x, w, h) => { x.fillStyle = col; x.fillRect(0, 0, w, h); for (let yy = 10; yy < h - 10; yy += 22) for (let xx = 8; xx < w - 8; xx += 24) { x.fillStyle = win; x.fillRect(xx, yy, 16, 14); x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(xx, yy, 16, 3); } });
 const palette = [['#f2c6a0', '#4a6a8a'], ['#e8e2d6', '#3a5a7a'], ['#a8d8e0', '#2a4a6a'], ['#f2a6b6', '#3a4a6a'], ['#d6e6b8', '#3a5a4a'], ['#ffffff', '#5a8ab0']];
 const facs = palette.map(p => facade(...p));
+// Hazır model (Kenney) ile bina: çarpışma kutusu aynı, görüntü model
+const KB = 'abcdefghijklmn'.split('').map(c => 'commercial/building-' + c), KS = 'abcde'.split('').map(c => 'commercial/building-skyscraper-' + c), KH = 'abcdefghijklmnopqrstu'.split('').map(c => 'suburban/building-type-' + c);
+function kbuild(x, z, w, d, name, rot = 0) { colliders.push({ x, z, hx: w / 2, hz: d / 2 }); placeModel(scene, name, { pos: [x, 0, z], rotY: rot, len: Math.max(w, d) * 1.05, center: true }); }
 function building(x, z, w, d, h, tex) { const m = new THREE.MeshStandardMaterial({ map: tex.clone(), roughness: .8 }); m.map.repeat.set(Math.max(1, w / 8), Math.max(1, h / 16)); m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; m.map.needsUpdate = true; add(new THREE.BoxGeometry(w, h, d), m, x, h / 2, z); add(new THREE.BoxGeometry(w + .4, .4, d + .4), new THREE.MeshStandardMaterial({ color: 0xdddddd }), x, h + .2, z); colliders.push({ x, z, hx: w / 2, hz: d / 2 }); }
 const sidewalk = new THREE.MeshStandardMaterial({ color: 0xbab7ae, roughness: .9 });
 function sign(txt, col, x, y, z, rot = 0) { const m = add(new THREE.PlaneGeometry(8, 1.6), new THREE.MeshBasicMaterial({ map: ctex(512, 100, (c, w, h) => { c.fillStyle = col; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = '900 58px system-ui'; c.textAlign = 'center'; c.fillText(txt, w / 2, 72); }) }), x, y, z); m.rotation.y = rot; m.castShadow = false; return m; }
 const lootSpots = []; // {id, tip, ad, x, z, val, t, house, alarmBox?}
 const places = {};
-function palm(x, z) { const t = add(new THREE.CylinderGeometry(.18, .3, 7, 8), new THREE.MeshStandardMaterial({ color: 0x8a6a40 }), x, 3.5, z); t.rotation.z = .1; for (let i = 0; i < 6; i++) { const l = add(new THREE.ConeGeometry(.5, 3.6, 4), new THREE.MeshStandardMaterial({ color: 0x2f9a40, flatShading: true }), x + Math.cos(i) * 1.2, 6.8, z + Math.sin(i) * 1.2); l.rotation.set(Math.sin(i) * 1.2, 0, -Math.cos(i) * 1.2); } colliders.push({ x, z, hx: .3, hz: .3 }); }
+function palm(x, z) { colliders.push({ x, z, hx: .3, hz: .3 }); placeModel(scene, 'nature/tree_palmTall', { pos: [x, 0, z], rotY: x * 7 % 6, h: 8 }); return; const t = add(new THREE.CylinderGeometry(.18, .3, 7, 8), new THREE.MeshStandardMaterial({ color: 0x8a6a40 }), x, 3.5, z); t.rotation.z = .1; for (let i = 0; i < 6; i++) { const l = add(new THREE.ConeGeometry(.5, 3.6, 4), new THREE.MeshStandardMaterial({ color: 0x2f9a40, flatShading: true }), x + Math.cos(i) * 1.2, 6.8, z + Math.sin(i) * 1.2); l.rotation.set(Math.sin(i) * 1.2, 0, -Math.cos(i) * 1.2); } colliders.push({ x, z, hx: .3, hz: .3 }); }
 for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
   const [cx, cz] = blockXY(i, j), sp = SPECIAL[i + ',' + j];
   add(new THREE.BoxGeometry(B, .2, B), sidewalk, cx, .1, cz);
-  if (!sp) { const k = (i * 7 + j * 3) % 4; const parts = k === 0 ? [[0, 0, 32, 32]] : [[-9, -9, 18, 18], [9, -9, 18, 18], [-9, 9, 18, 18], [9, 9, 18, 18]]; parts.forEach((p, n) => building(cx + p[0], cz + p[1], p[2] - 3, p[3] - 3, 8 + hash(i * 9 + n, j) * (k === 0 ? 50 : 22), facs[(i + j + n) % facs.length])); continue; }
+  if (!sp) { const k = (i * 7 + j * 3) % 4; const parts = k === 0 ? [[0, 0, 30, 30]] : [[-9, -9, 16, 16], [9, -9, 16, 16], [-9, 9, 16, 16], [9, 9, 16, 16]]; parts.forEach((p, n) => kbuild(cx + p[0], cz + p[1], p[2], p[3], k === 0 ? KS[(i + j) % KS.length] : KB[(i * 5 + j * 3 + n) % KB.length], (p[1] < 0 ? Math.PI : 0) + (p[0] === 0 ? 0 : 0))); continue; }
   places[sp] = places[sp] || []; places[sp].push({ x: cx, z: cz });
   const front = cz + B / 2 - 2; // kapı yola bakar (+z)
   if (sp === 'hapis') { building(cx, cz - 6, 30, 22, 9, facade('#8a8a8a', '#222')); sign('FEDERAL HAPİSHANE', '#333', cx, 7, cz + 5.1); for (let k = -14; k <= 14; k += 2) add(new THREE.CylinderGeometry(.08, .08, 3), new THREE.MeshStandardMaterial({ color: 0x777 }), cx + k, 1.5, cz + 12); }
@@ -77,7 +81,7 @@ for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
   else if (sp === 'polis') { building(cx, cz - 6, 30, 22, 10, facade('#dfe6f2', '#1a3a7a')); sign('POLİS MERKEZİ', '#1a3a9a', cx, 8, cz + 5.1); }
   else if (TARGETS[sp]) {
     const T = TARGETS[sp], hgt = T.house ? 6 : 8;
-    if (T.house) { building(cx - 4, cz - 4, 20, 16, hgt, facade('#f6f1e6', '#7aa0c0')); add(new THREE.BoxGeometry(10, 3.4, 8), new THREE.MeshStandardMaterial({ color: 0xd8d2c4 }), cx + 12, 1.7, cz + 2); colliders.push({ x: cx + 12, z: cz + 2, hx: 5, hz: 4 }); add(new THREE.BoxGeometry(20, .2, 12), new THREE.MeshStandardMaterial({ color: 0x5aa0d8 }), cx - 4, .15, cz + 12); palm(cx - 15, cz + 15); }
+    if (T.house) { kbuild(cx - 4, cz - 4, 20, 16, KH[(i * 3 + j) % KH.length]); add(new THREE.BoxGeometry(10, 3.4, 8), new THREE.MeshStandardMaterial({ color: 0xd8d2c4 }), cx + 12, 1.7, cz + 2); colliders.push({ x: cx + 12, z: cz + 2, hx: 5, hz: 4 }); add(new THREE.BoxGeometry(20, .2, 12), new THREE.MeshStandardMaterial({ color: 0x5aa0d8 }), cx - 4, .15, cz + 12); palm(cx - 15, cz + 15); }
     else { building(cx, cz - 6, 26, 22, hgt + hash(i, j) * 10, facade(sp === 'kafe' ? '#ffd6da' : sp === 'kuyumcu' ? '#2a2a30' : sp === 'banka' ? '#e6e6ea' : '#eaf6ea', '#2a4a6a')); sign(T.ad.toUpperCase(), '#' + T.renk.toString(16).padStart(6, '0'), cx, 6.5, cz + 5.1); }
     const baseZ = T.house ? cz + 5 : cz + 7.5;
     T.loot.forEach(([val, t], k) => { const lx = cx - 8 + k * 8, lz = baseZ; lootSpots.push({ id: `${i}${j}${k}`, tip: sp, ad: k === 0 ? (T.house ? 'Garaj dolabı' : 'Kasa') : k === 1 ? (T.house ? 'Laptop' : 'Raf') : 'Çekmece', x: lx, z: lz, val, t }); add(new THREE.BoxGeometry(1.2, 1.1, .8), new THREE.MeshStandardMaterial({ color: k === 0 ? 0x5a5a62 : 0x8a6a40 }), lx, .65, lz - .6); });
@@ -87,12 +91,18 @@ for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
 }
 // benzinlik (soyulabilir) ve sahil palmiyeleri
 for (let z = ORG; z < -ORG; z += 14) palm(CITY / 2 + 8, z);
+// sokak lambaları, çöp kutuları, trafik ışıkları (tek seferde çoklanmış modeller)
+{ const L = [], T = [], D = []; for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const x = ORG + R / 2 + i * (B + R), z = ORG + R / 2 + j * (B + R); if ((i + j) % 2) L.push([x + R / 2 + .5, 0, z + R / 2 + .5, Math.PI / 4]); else T.push([x + R / 2 + .5, 0, z - R / 2 - .5, 0]); }
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if ((i * 3 + j) % 3 === 0) { const [cx, cz] = blockXY(i, j); D.push([cx + B / 2 - 1.5, .2, cz + B / 2 - 3, 0]); }
+  scatter(scene, 'roads/light-square', L, { h: 7 }); scatter(scene, 'roads/traffic-light', T, { h: 5.5 }); scatter(scene, 'roads/dumpster', D, { h: 1.6 }); }
 // harita çıkışları
 const EXITS = [{ x: 0, z: ORG - 6 }, { x: 0, z: -ORG + 6 }, { x: ORG - 6, z: 0 }];
 for (const e of EXITS) { const r = add(new THREE.CylinderGeometry(5, 5, .3, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0x7dff6a, transparent: true, opacity: .5, side: THREE.DoubleSide }), e.x, .2, e.z); r.castShadow = false; }
 
 // ===================== ARAÇLAR =====================
-function carMesh(col, police) { const g = new THREE.Group(); const body = new THREE.MeshStandardMaterial({ color: col, roughness: .3, metalness: .5 }); add(new THREE.BoxGeometry(2, .7, 4.2), body, 0, .7, 0, g); add(new THREE.BoxGeometry(1.8, .6, 2.2), new THREE.MeshStandardMaterial({ color: 0x223344, roughness: .1, metalness: .6 }), 0, 1.3, -.2, g); if (police) { add(new THREE.BoxGeometry(2.02, .2, 1.4), new THREE.MeshStandardMaterial({ color: 0xffffff }), 0, .85, .3, g); g.userData.siren = [add(new THREE.BoxGeometry(.5, .2, .3), new THREE.MeshBasicMaterial({ color: 0xff2020 }), -.35, 1.7, -.2, g), add(new THREE.BoxGeometry(.5, .2, .3), new THREE.MeshBasicMaterial({ color: 0x2060ff }), .35, 1.7, -.2, g)]; } for (const [x, z] of [[-1, 1.3], [1, 1.3], [-1, -1.3], [1, -1.3]]) add(new THREE.CylinderGeometry(.38, .38, .3, 14), new THREE.MeshStandardMaterial({ color: 0x111 }), x, .38, z, g).rotation.z = Math.PI / 2; for (const x of [-.7, .7]) add(new THREE.BoxGeometry(.3, .15, .05), new THREE.MeshBasicMaterial({ color: 0xffffcc }), x, .8, 2.11, g); return g; }
+const CARS = ['car/sedan', 'car/taxi', 'car/suv', 'car/hatchback-sports', 'car/van', 'car/sedan-sports', 'car/suv-luxury', 'car/delivery'];
+function carMesh(col, police) { const g = new THREE.Group();
+  placeModel(g, police ? 'car/police' : CARS[Math.abs(col) % CARS.length], { len: 4.4, center: true, rotY: 0, onLoad: (m, holder) => g.children.forEach(c => { if (c !== holder && c.isMesh && !(g.userData.siren || []).includes(c)) c.visible = false; }) }); const body = new THREE.MeshStandardMaterial({ color: col, roughness: .3, metalness: .5 }); add(new THREE.BoxGeometry(2, .7, 4.2), body, 0, .7, 0, g); add(new THREE.BoxGeometry(1.8, .6, 2.2), new THREE.MeshStandardMaterial({ color: 0x223344, roughness: .1, metalness: .6 }), 0, 1.3, -.2, g); if (police) { add(new THREE.BoxGeometry(2.02, .2, 1.4), new THREE.MeshStandardMaterial({ color: 0xffffff }), 0, .85, .3, g); g.userData.siren = [add(new THREE.BoxGeometry(.5, .2, .3), new THREE.MeshBasicMaterial({ color: 0xff2020 }), -.35, 1.7, -.2, g), add(new THREE.BoxGeometry(.5, .2, .3), new THREE.MeshBasicMaterial({ color: 0x2060ff }), .35, 1.7, -.2, g)]; } for (const [x, z] of [[-1, 1.3], [1, 1.3], [-1, -1.3], [1, -1.3]]) add(new THREE.CylinderGeometry(.38, .38, .3, 14), new THREE.MeshStandardMaterial({ color: 0x111 }), x, .38, z, g).rotation.z = Math.PI / 2; for (const x of [-.7, .7]) add(new THREE.BoxGeometry(.3, .15, .05), new THREE.MeshBasicMaterial({ color: 0xffffcc }), x, .8, 2.11, g); return g; }
 const parked = [];
 for (let k = 0; k < 14; k++) { const lane = k % 2 ? 1 : -1, ax = ORG + R / 2 + ((k * 3) % (N + 1)) * (B + R) + lane * 3.5, az = ORG + R + (k * 37 % (CITY - 2 * R)); const m = carMesh([0xd03030, 0x30a0d0, 0xf0f0f0, 0x202020, 0xf0c020, 0x40a040][k % 6]); m.position.set(ax, 0, az); scene.add(m); parked.push({ id: 'pk' + k, m, x: ax, z: az, yaw: 0, hiz: 18 }); }
 

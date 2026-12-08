@@ -11,6 +11,7 @@ import * as Wd from './world.js';
 import { capsuleMesh, toolView, buildingMesh, beltMats, beltY, vehicleMesh, rocketFx } from './models.js';
 import { setupKit } from '../../shared/kit.js';
 import { makeGfx } from '../../shared/gfx.js';
+import { place as placeModel, scatter } from '../../shared/models.js';
 const { heightAt, brush, dirt, stat, STATIONS, dustTex, texDirty } = Wd;
 const S = WORLD.S;
 const BD = Object.fromEntries(BUILD.map(b => [b.id, b])), VD = Object.fromEntries(VEH.map(v => [v.id, v]));
@@ -360,6 +361,15 @@ const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: .08, color: 
 function puff(x, z, n, s) { for (let k = 0; k < n; k++) { const i = pIdx++ % PN; pPos.set([x + (Math.random() - .5) * s, groundAt(x, z) + .05, z + (Math.random() - .5) * s], i * 3); pVel.set([(Math.random() - .5) * 1.2, .4 + Math.random() * 1.2, (Math.random() - .5) * 1.2], i * 3); pLife[i] = 1; } }
 function tickPuffs(dt) { for (let i = 0; i < PN; i++) { if (pLife[i] <= 0) { pPos[i * 3 + 1] = -999; continue; } pLife[i] -= dt * .8; pVel[i * 3 + 1] -= 1.62 * dt; for (let a = 0; a < 3; a++) pPos[i * 3 + a] += pVel[i * 3 + a] * dt; } pGeo.attributes.position.needsUpdate = true; }
 
+// ================= HAZIR MODELLER (Kenney Space Kit) =================
+for (const s of STATIONS) {
+  const R0 = s.r + 4, gy = (x, z) => groundAt(x, z) - .05;
+  const P = [[R0, 0, 'space/hangar_roundGlass', { len: 9 }], [-R0, 4, 'space/satelliteDish_large', { h: 7 }], [0, R0 + 2, 'space/hangar_largeA', { len: 12 }], [-R0 + 2, -R0 + 2, 'space/machine_generatorLarge', { h: 3.5 }], [R0 - 2, R0, 'space/rocket_baseA', { h: 3 }]];
+  for (const [dx, dz, n, o] of P) { const x = s.x + dx, z = s.z + dz; placeModel(scene, n, { pos: [x, gy(x, z), z], rotY: Math.atan2(-dx, -dz), ...o }); }
+}
+{ const C = [], RK = [], CR = []; for (let i = 0; i < 90; i++) { const x = (Wd.rnd() - .5) * S * .95, z = (Wd.rnd() - .5) * S * .95; if (STATIONS.some(s => Math.hypot(x - s.x, z - s.z) < s.r + 10)) continue; const y = groundAt(x, z); if (i % 3 === 0) C.push([x, y - .05, z, Wd.rnd() * 6, 2 + Wd.rnd() * 3]); else if (i % 3 === 1) RK.push([x, y - .1, z, Wd.rnd() * 6, .6 + Wd.rnd()]); else CR.push([x, y - .1, z, Wd.rnd() * 6, .6 + Wd.rnd() * .8]); }
+  scatter(scene, 'space/craterLarge', C, { len: 6, noShadow: true }); scatter(scene, 'space/rock_largeA', RK, { len: 2.2 }); scatter(scene, 'space/rock_crystals', CR, { len: 1.6 }); }
+
 // ================= SATRANÇ MASASI (üste) =================
 const CHESS = { x: -5, z: 9 };
 { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { x.fillStyle = (i + j) % 2 ? '#2a2a30' : '#e8e4da'; x.fillRect(i * 32, j * 32, 32, 32); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
@@ -406,7 +416,7 @@ function tickMeteors(dt) {
   }
   for (let i = falling.length - 1; i >= 0; i--) if (falling[i].done) falling.splice(i, 1);
   for (const [id, me] of rockMeshes) if (!st.rocks.find(r => r.id === id)) { scene.remove(me); rockMeshes.delete(id); }
-  for (const r of st.rocks) if (!rockMeshes.has(r.id)) { const me = new THREE.Mesh(new THREE.DodecahedronGeometry(.45, 0), rockMat); me.position.set(r.x, groundAt(r.x, r.z) + .3, r.z); me.castShadow = true; scene.add(me); rockMeshes.set(r.id, me); }
+  for (const r of st.rocks) if (!rockMeshes.has(r.id)) { const me = new THREE.Mesh(new THREE.DodecahedronGeometry(.45, 0), rockMat); me.position.set(r.x, groundAt(r.x, r.z) + .3, r.z); me.castShadow = true; scene.add(me); rockMeshes.set(r.id, me); placeModel(me, 'space/meteor_detailed', { pos: [0, -.35, 0], len: 1.3, onLoad: m => { me.material = new THREE.MeshBasicMaterial({ visible: false }); m.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xff5a10); o.material.emissiveIntensity = .6; } }); } }); }
   rockMat.emissiveIntensity = .5 + Math.sin(performance.now() / 300) * .35;
 }
 let shakeT = 0;

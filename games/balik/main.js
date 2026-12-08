@@ -5,6 +5,7 @@ import { createRoom, Remotes, params, qs } from '../../shared/net.js';
 import { toast, hint, tone, chime, setupKit } from '../../shared/kit.js';
 import { makeGfx } from '../../shared/gfx.js';
 import { Particles } from '../../shared/fx.js';
+import { place as placeModel, scatter } from '../../shared/models.js';
 
 // ===================== İÇERİK =====================
 const FISH = [
@@ -87,10 +88,23 @@ hut(PL.kumar[0], PL.kumar[1] - 4, 8, 6, 0x6a2a4a, 0x2a1a2a, 'ŞANS EVİ');
 const grill = new THREE.Group(); grill.position.set(PL.grill[0], groundH(...PL.grill), PL.grill[1]); scene.add(grill); add(new THREE.CylinderGeometry(.8, .6, 1, 12), M(0x222222), 0, .6, 0, grill); const coals = add(new THREE.CylinderGeometry(.7, .7, .05, 12), new THREE.MeshBasicMaterial({ color: 0xff5a1a }), 0, 1.1, 0, grill);
 // kaptan NPC
 const cap = makeAvatar('#2a3a6a', '⚓ Kaptan'); cap.position.set(PL.kaptan[0], 1.2, PL.kaptan[1]); scene.add(cap); add(new THREE.CylinderGeometry(.4, .45, .3, 12), M(0x111111), 0, 1.95, 0, cap);
-const boat = new THREE.Group(); boat.position.set(6, 0, 68); scene.add(boat); add(new THREE.BoxGeometry(3, 1.2, 7), M(0xf2f2f2), 0, .3, 0, boat); add(new THREE.BoxGeometry(2, 1.4, 2), M(0x3a6a8a), 0, 1.4, -1, boat);
-for (let i = 1; i < ISL.length; i++) { const d = dock(i), b2 = boat.clone(); b2.position.set(d.x - 4, 0, d.z); b2.rotation.y = Math.PI / 2; scene.add(b2); }
+const boat = new THREE.Group(); boat.position.set(6, 0, 68); scene.add(boat); placeModel(boat, 'pirate/ship-small', { pos: [0, -.9, 0], len: 9 });
+for (let i = 1; i < ISL.length; i++) { const d = dock(i); placeModel(scene, 'pirate/ship-small', { pos: [d.x - 5, -.9, d.z], rotY: Math.PI / 2, len: 9 }); placeModel(scene, 'pirate/structure-platform-dock', { pos: [d.x - .5, -.7, d.z], len: 6 }); }
 const colliders = [[PL.shop[0], PL.shop[1] - 3, 3.2, 2.2], [PL.market[0], PL.market[1] - 3, 3.2, 2.2], [PL.kumar[0], PL.kumar[1] - 4, 4.2, 3.2], [-6, -6, 2.4, 2.4]];
-for (let i = 0; i < 26; i++) { const a = hash(i, 1) * 6.28, d = 12 + hash(i, 2) * 20, x = Math.cos(a) * d, z = Math.sin(a) * d; if (Math.abs(x) < 6 && z > 20) continue; const y = groundH(x, z); if (y < 1.5) continue; add(new THREE.CylinderGeometry(.2, .3, 3, 6), M(0x6a4a2a), x, y + 1.5, z); add(new THREE.ConeGeometry(1.6, 4, 7), M(0x2f7a3a), x, y + 4.5, z); colliders.push([x, z, .5, .5]); }
+// ağaçlar, kayalar, çalılar (Kenney Nature Kit) – her adada farklı karakter
+for (const [n, s] of ISL.entries()) {
+  const T1 = [], T2 = [], RK = [], BU = [], FL = []; const K = Math.round(s.r * 1.1);
+  for (let i = 0; i < K; i++) { const a = hash(i, 1 + n) * 6.28, d = (.15 + hash(i, 2 + n) * .8) * s.r, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d; if (n === 0 && Math.abs(x) < 7 && z > 18) continue; if (Object.values(PL).some(p => Math.hypot(p[0] - x, p[1] - z) < 7)) continue; const y = groundH(x, z);
+    if (y < .9) { if (y > -1) RK.push([x, y - .15, z, a, .8 + hash(i, 5) * 1.2]); continue; }
+    if (i % 4 === 3) { BU.push([x, y - .05, z, a, 1]); continue; } if (i % 5 === 4) { FL.push([x, y - .02, z, a, 1]); continue; }
+    (i % 2 ? T1 : T2).push([x, y - .1, z, a, .85 + hash(i, 6) * .4]); colliders.push([x, z, .45, .45]); }
+  const tropical = n >= 2, tA = n === 4 ? 'nature/tree_palmDetailedTall' : tropical ? 'nature/tree_palmTall' : 'nature/tree_pineTallA', tB = n === 4 ? 'nature/tree_palmBend' : tropical ? 'nature/tree_palm' : 'nature/tree_default';
+  scatter(scene, tA, T1, { h: 7.5 }); scatter(scene, tB, T2, { h: 6 }); scatter(scene, n === 4 ? 'nature/rock_tallA' : 'nature/stone_largeA', RK, { len: 2.4 }); scatter(scene, 'nature/plant_bush', BU, { h: 1.1 }); scatter(scene, 'nature/flower_redA', FL, { h: .6, noShadow: true });
+}
+placeModel(scene, 'nature/campfire_logs', { pos: [PL.grill[0] + 2.2, groundH(PL.grill[0] + 2.2, PL.grill[1]), PL.grill[1]], len: 1.4 });
+placeModel(scene, 'nature/tent_detailedOpen', { pos: [PL.grill[0] - 5, groundH(PL.grill[0] - 5, PL.grill[1] + 3), PL.grill[1] + 3], rotY: .5, len: 4 });
+placeModel(scene, 'nature/canoe', { pos: [-4.5, .1, 60], rotY: .2, len: 4 });
+for (let z = 34; z < 72; z += 8) placeModel(scene, 'pirate/barrel', { pos: [2.4, 1.2, z + 2], h: .9 });
 
 // ===================== DURUM =====================
 const st = { para: 0, boss: null, birds: [], flyers: [], kazanc: 0 };
