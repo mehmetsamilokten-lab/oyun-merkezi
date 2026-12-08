@@ -1,0 +1,34 @@
+body{font-family:"Trebuchet MS",system-ui,sans-serif;background:#1b1410;user-select:none;-webkit-user-select:none}
+#app{position:fixed;inset:0;display:grid;grid-template-columns:250px 1fr 250px;gap:0}
+aside{background:linear-gradient(#24324a,#1a2335);padding:10px;overflow:auto;border-right:3px solid #0e1420;box-shadow:inset -6px 0 12px rgba(0,0,0,.3)}
+#right{border-right:0;border-left:3px solid #0e1420}
+.money{background:#0f1726;border-radius:10px;padding:10px 12px;margin-bottom:8px;border:2px solid #34507a}
+.money .lab{font-size:11px;letter-spacing:.2em;color:#8fb3e8}.money b{display:block;font-size:28px;color:#7dff6a;text-shadow:0 0 10px rgba(125,255,106,.4)}.money small{color:#ffb3a8}
+.ptitle{font-size:12px;letter-spacing:.15em;color:#8fb3e8;margin:12px 2px 6px;font-weight:800}
+.row{display:flex;justify-content:space-between;align-items:center;width:100%;margin:4px 0;padding:9px 10px;border-radius:8px;background:#2f4466;border:1px solid #3f5c88;color:#fff;font-size:13px;text-align:left;gap:8px}
+.row b{color:#ffd34a;white-space:nowrap}.row small{display:block;color:#a9c3ea;font-size:11px;font-weight:400}
+.row:disabled{opacity:.45}.row.lock{background:#232d40;color:#7f8ca3}
+.row .lv{font-size:10px;background:#16233a;border-radius:6px;padding:1px 5px;color:#7dff6a}
+#feed{font-size:12px;color:#cfe0ff;line-height:1.6}
+#desk{position:relative;background:radial-gradient(ellipse at 50% 40%,#a8723f,#6e4423 70%,#4a2c16);overflow:hidden}
+#desk::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(0,0,0,.05) 0 2px,transparent 2px 90px),repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 1px,transparent 1px 7px);pointer-events:none}
+#table{position:absolute;inset:0}
+.ticket{position:absolute;border-radius:10px;box-shadow:0 10px 24px rgba(0,0,0,.45);cursor:grab;touch-action:none;transition:box-shadow .2s}
+.ticket canvas{display:block;border-radius:10px}.ticket canvas.foil{position:absolute;left:0;top:0;cursor:crosshair}
+.ticket.active{box-shadow:0 0 0 3px #ffd34a,0 14px 30px rgba(0,0,0,.5);z-index:5}
+.ticket .res{position:absolute;left:50%;bottom:-16px;transform:translateX(-50%);padding:5px 14px;border-radius:20px;font-weight:900;font-size:15px;white-space:nowrap;box-shadow:0 4px 10px rgba(0,0,0,.4)}
+.res.win{background:#7dff6a;color:#0a3a0a}.res.lose{background:#ff5a5a;color:#fff}
+#phone{position:absolute;right:18px;top:14px;width:62px;height:62px;border-radius:14px;background:#c8282c;color:#fff;font-size:34px;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 0 #7a1518,0 10px 20px rgba(0,0,0,.4);cursor:pointer;z-index:6}
+#phone.ring{animation:ring .25s infinite}@keyframes ring{25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
+#trash{position:absolute;right:18px;bottom:16px;width:64px;height:78px;border-radius:8px 8px 14px 14px;background:linear-gradient(#b9c0c8,#7d858f);display:flex;align-items:center;justify-content:center;font-size:30px;box-shadow:0 8px 16px rgba(0,0,0,.4);z-index:6}
+#robot{position:absolute;left:14px;bottom:14px;background:#2a3140;border:3px solid #556;border-radius:12px;padding:8px;z-index:6;box-shadow:0 10px 20px rgba(0,0,0,.4)}
+#robot .rt{color:#9fe6ff;font-weight:800;font-size:12px;margin-bottom:6px}
+#rslots{display:flex;gap:6px}.rslot{width:66px;height:42px;border-radius:6px;background:#141922;border:1px dashed #445;overflow:hidden;position:relative}
+.rslot canvas{width:100%;height:100%}.rslot i{position:absolute;left:0;bottom:0;height:4px;background:#7dff6a}
+#hintb{position:absolute;left:50%;top:14px;transform:translateX(-50%);color:#fff2d6;font-weight:700;text-shadow:0 2px 4px #000;font-size:14px;z-index:6;text-align:center}
+.card{width:min(460px,94vw);background:#f7efe0;color:#2a1d12;border-radius:14px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.card h2{margin:0 0 8px}.card p{line-height:1.5}.card .btns{display:flex;gap:8px;margin-top:12px}.card button{flex:1;padding:12px;border-radius:8px;font-weight:800;background:#2a1d12;color:#fff}
+.card button.red{background:#c8282c}.card button.grn{background:#2f8a2f}
+#plate{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);touch-action:none;cursor:crosshair;filter:drop-shadow(0 14px 20px rgba(0,0,0,.45))}
+@media (max-width:900px){#app{grid-template-columns:190px 1fr 190px}.money b{font-size:22px}.row{font-size:12px;padding:7px}}
+@media (max-width:640px){#app{grid-template-columns:1fr;grid-template-rows:auto 1fr auto}#left,#right{max-height:24vh}}

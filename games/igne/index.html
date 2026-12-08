@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Samanlıkta İğne</title>
+<link rel="stylesheet" href="../../shared/ui.css">
+<style>
+:root{--y:#ffcf4a;--dk:rgba(20,22,26,.85)}
+.cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;z-index:9;pointer-events:none;box-shadow:0 0 3px #000}
+#prompt{position:fixed;left:50%;top:calc(50% + 26px);transform:translateX(-50%);z-index:10;background:var(--dk);padding:6px 14px;border-radius:6px;font-weight:700;font-size:14px;opacity:0;pointer-events:none;white-space:nowrap}#prompt.on{opacity:1}
+.tl{position:fixed;left:14px;top:12px;z-index:10;background:var(--dk);border-radius:8px;padding:10px 14px}
+.tl .big{font-size:26px;font-weight:800;color:var(--y)}.tl small{opacity:.8}
+.tr2{position:fixed;right:14px;top:12px;z-index:10;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:70vw}
+.tr2 button,.chip{background:var(--dk);border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:7px 11px;font-size:13px;font-weight:700;color:#fff}
+.carry{position:fixed;left:14px;bottom:16px;z-index:10;background:var(--dk);border-radius:8px;padding:10px 14px;min-width:220px}
+.carry .bar{height:8px;background:#333;border-radius:4px;margin-top:6px;overflow:hidden}.carry .bar i{display:block;height:100%;background:var(--y);width:0}
+#order{position:fixed;right:14px;bottom:16px;z-index:10;background:var(--dk);border-radius:8px;padding:10px 14px;font-size:13px;max-width:280px;border-left:4px solid var(--y)}
+#needles{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:10;background:var(--dk);border-radius:8px;padding:6px 12px;font-size:20px;letter-spacing:4px}
+#det{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);z-index:10;font-weight:800;color:#7dff6a;text-shadow:0 0 8px #000}
+#buildbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:10;background:var(--dk);padding:8px 14px;border-radius:6px;font-size:13px;border-top:2px solid var(--y)}
+#panel .box{width:min(860px,96vw);max-height:88vh;overflow:auto;background:#1c1d21;border-radius:12px;padding:16px;border:1px solid #333}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-top:10px}
+.it{background:#26282e;border-radius:10px;padding:12px;border:1px solid #33363d}.it h4{margin:0 0 4px}.it p{margin:0 0 8px;font-size:12px;opacity:.75}
+.it button{width:100%;background:var(--y);color:#222;font-weight:800}.it button:disabled{background:#444;color:#888}
+.tabs{display:flex;gap:6px}.tabs button{flex:1}.tabs button.on{background:var(--y);color:#222}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas><div class="cross"></div><div id="prompt"></div>
+<div class="tl"><div class="big">$ <span id="money">0.00</span></div><small>Kalan saman: <b id="left">0</b></small><br><small id="room"></small></div>
+<div id="needles"></div>
+<div class="tr2"><span class="chip">⚡ <span id="pow">0/0</span></span><button id="bshop">🏪 Dükkân (T)</button><button id="bbuild">🔧 İnşa (B)</button><button id="blobby">🚪 Lobi</button></div>
+<div class="carry"><b id="tool">Eller</b> · <span id="carry">0</span> / <span id="cap">0</span> saman<div class="bar"><i id="cbar"></i></div><small>Sol tık: kaz · Q: yere bırak · E: sat/etkileşim</small></div>
+<div id="order"></div><div id="det"></div>
+<div id="buildbar" class="hidden"></div>
+<div id="toast" class="toast"></div><div id="flash" class="on"></div>
+<div id="panel" class="overlay hidden"><div class="box" id="pbody"></div></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

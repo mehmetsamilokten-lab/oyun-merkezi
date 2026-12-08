@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Hırsız Polis</title>
+<link rel="stylesheet" href="../../shared/ui.css">
+<style>
+:root{--dk:rgba(14,16,24,.82);--r:#ff4a5a;--b:#3a8cff}
+.hud{position:fixed;z-index:10}
+#stats{left:14px;top:12px;background:var(--dk);border-radius:10px;padding:10px 14px;min-width:200px}
+#stats .bag{font-size:24px;font-weight:900;color:#7dff6a}#stats .bank{color:#ffd34a;font-weight:700}
+#stars{font-size:22px;letter-spacing:2px;color:#ffd34a;text-shadow:0 0 8px #000}
+#role{font-weight:900;font-size:12px;letter-spacing:.15em}
+#mini{right:14px;top:12px;width:190px;height:190px;border-radius:12px;border:3px solid #fff3;background:#123}
+#prompt{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);z-index:10;background:var(--dk);padding:8px 16px;border-radius:8px;font-weight:700;opacity:0;pointer-events:none}#prompt.on{opacity:1}
+#prog{position:fixed;left:50%;bottom:calc(22% - 18px);transform:translateX(-50%);width:220px;height:8px;background:#333;border-radius:4px;z-index:10;overflow:hidden;display:none}#prog i{display:block;height:100%;background:#7dff6a;width:0}
+.btnbar{position:fixed;right:14px;top:214px;z-index:11;display:flex;flex-direction:column;gap:6px}
+.btnbar button{background:var(--dk);border:1px solid #fff3;border-radius:8px;padding:7px 10px;font-weight:700;color:#fff;font-size:13px}
+#jail{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:repeating-linear-gradient(90deg,rgba(0,0,0,.75) 0 40px,rgba(0,0,0,.35) 40px 70px);font-size:32px;font-weight:900;text-align:center}
+.card h2{margin-top:0}.choice{display:flex;gap:10px}.choice button{flex:1;padding:18px;border-radius:12px;font-size:18px;font-weight:900}
+.shopit{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #fff2;gap:8px}.shopit small{display:block;opacity:.7}
+.shopit button{background:#ffd34a;color:#222;min-width:90px}.shopit button:disabled{background:#555;color:#999}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="stats" class="hud"><div id="role"></div><div id="stars"></div><div>Çanta: <span class="bag" id="bag">$0</span></div><div class="bank">Banka: <span id="bank">$0</span></div><small id="lvl"></small></div>
+<canvas id="mini" class="hud" width="190" height="190"></canvas>
+<div class="btnbar"><button id="brole">🔄 Rol</button><button id="blobby">🚪 Lobi</button></div>
+<div id="prompt"></div><div id="prog"><i></i></div>
+<div id="toast" class="toast"></div><div id="flash" class="on"></div>
+<div id="jail"></div>
+<div id="modal" class="overlay hidden"><div class="card" id="mbody"></div></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

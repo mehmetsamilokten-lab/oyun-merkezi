@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Büyük Balık</title>
+<link rel="stylesheet" href="../../shared/ui.css">
+<style>
+:root{--dk:rgba(12,24,34,.82);--g:#7dff6a}
+.cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;z-index:9;pointer-events:none;box-shadow:0 0 3px #000}
+#prompt{position:fixed;left:50%;top:calc(50% + 26px);transform:translateX(-50%);z-index:10;background:var(--dk);padding:6px 14px;border-radius:6px;font-weight:700;opacity:0;pointer-events:none;white-space:nowrap}#prompt.on{opacity:1}
+.tl{position:fixed;left:14px;top:12px;z-index:10;background:var(--dk);border-radius:10px;padding:8px 14px}.tl b{font-size:22px;color:#ffd34a}
+.tr{position:fixed;right:14px;top:12px;z-index:10;display:flex;gap:6px}.tr button{background:var(--dk);border:1px solid #fff3;border-radius:8px;padding:7px 10px;font-weight:700;color:#fff}
+#inv{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:10;display:flex;gap:6px}
+#inv div{width:56px;height:56px;border-radius:10px;background:var(--dk);border:2px solid #fff2;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:22px;position:relative}
+#inv div.on{border-color:#ffd34a}#inv small{font-size:9px;position:absolute;bottom:2px}
+#hunger{position:fixed;left:14px;bottom:16px;z-index:10;background:var(--dk);border-radius:10px;padding:8px 12px;width:170px;font-size:12px}#hunger .b{height:8px;background:#0006;border-radius:4px;margin-top:4px;overflow:hidden}#hunger i{display:block;height:100%;background:#ffb84a}
+#reel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) translateX(170px);z-index:11;width:44px;height:280px;background:rgba(10,30,50,.85);border:3px solid #fff;border-radius:10px;display:none}
+#reel .zone{position:absolute;left:4px;right:4px;background:rgba(125,255,106,.55);border-radius:6px}
+#reel .fish{position:absolute;left:6px;font-size:24px;line-height:1}
+#reel .prog{position:absolute;right:-16px;bottom:0;width:8px;background:#ffd34a;border-radius:4px}
+#boss{position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:10;width:min(420px,70vw);display:none;text-align:center;font-weight:900;text-shadow:0 2px 4px #000}#boss .b{height:12px;background:#0008;border-radius:6px;overflow:hidden;margin-top:4px}#boss i{display:block;height:100%;background:#ff4a4a}
+#trick{position:fixed;left:50%;top:30%;transform:translateX(-50%);z-index:12;font-size:54px;font-weight:900;color:#ffd34a;text-shadow:0 4px 12px #000;opacity:0;transition:opacity .3s}
+.card{background:#f3ecdc;color:#1e2a33}.card button{background:#1e5a7a;color:#fff}.card button:disabled{opacity:.4}
+.row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #0002;gap:8px}.row small{display:block;opacity:.7}
+.roul{display:flex;gap:8px;margin:10px 0}.roul button{flex:1;padding:14px;font-weight:900;font-size:16px}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas><div class="cross"></div><div id="prompt"></div>
+<div class="tl">💵 <b id="money">0</b> <small id="room"></small></div>
+<div class="tr"><button id="blobby">🚪 Lobi</button></div>
+<div id="hunger">🍗 Tokluk<div class="b"><i></i></div></div>
+<div id="inv"></div>
+<div id="reel"><div class="zone"></div><div class="fish">🐟</div><div class="prog"></div></div>
+<div id="boss"><span id="bname"></span><div class="b"><i></i></div></div>
+<div id="trick">360!</div>
+<div id="toast" class="toast"></div><div id="flash" class="on"></div>
+<div id="modal" class="overlay hidden"><div class="card" id="mbody"></div></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

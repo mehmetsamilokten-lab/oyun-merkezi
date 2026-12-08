@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Korsan Cüceler</title>
+<link rel="stylesheet" href="../../shared/ui.css">
+<style>
+:root{--dk:rgba(30,20,12,.8);--gd:#ffd34a}
+.cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;z-index:9;pointer-events:none;box-shadow:0 0 3px #000}
+#prompt{position:fixed;left:50%;top:calc(50% + 26px);transform:translateX(-50%);z-index:10;background:var(--dk);padding:6px 14px;border-radius:6px;font-weight:700;opacity:0;pointer-events:none;white-space:nowrap}#prompt.on{opacity:1}
+.bars{position:fixed;left:14px;bottom:16px;z-index:10;background:var(--dk);border-radius:10px;padding:10px 12px;width:210px;font-size:12px}
+.bars .b{height:8px;background:#0006;border-radius:4px;margin:3px 0 7px;overflow:hidden}.bars .b i{display:block;height:100%}
+#hp i{background:#ff5a5a}#food i{background:#ffb84a}#water i{background:#3ab0ff}
+.top{position:fixed;left:14px;top:12px;z-index:10;background:var(--dk);border-radius:10px;padding:8px 12px}.top b{color:var(--gd);font-size:20px}
+.tr{position:fixed;right:14px;top:12px;z-index:10;display:flex;gap:6px}.tr button{background:var(--dk);border:1px solid #fff3;border-radius:8px;padding:7px 10px;font-weight:700;color:#fff}
+#held{position:fixed;right:14px;bottom:16px;z-index:10;background:var(--dk);border-radius:10px;padding:10px 14px;font-weight:700}
+#ship{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:10;background:var(--dk);border-radius:10px;padding:6px 12px;font-size:12px;display:flex;gap:12px}
+#mapc{border-radius:12px;box-shadow:0 20px 60px #000a;max-width:92vw;max-height:80vh}
+.shopit{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #0002;gap:8px}.shopit small{display:block;opacity:.7}
+.card{background:#f3e3c0;color:#3a2412}.card button{background:#6a3a1a;color:#fff}.card button:disabled{opacity:.4}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas><div class="cross"></div><div id="prompt"></div>
+<div class="top">💰 <b id="gold">0</b> <small id="room"></small></div>
+<div class="tr"><button id="bmap">🗺 Harita (M)</button><button id="blobby">🚪 Lobi</button></div>
+<div class="bars">❤ Can<div class="b" id="hp"><i></i></div>🍌 Açlık<div class="b" id="food"><i></i></div>🌊 Gemideki su<div class="b" id="water"><i></i></div></div>
+<div id="ship"></div>
+<div id="held">✋ Boş</div>
+<div id="toast" class="toast"></div><div id="flash" class="on"></div>
+<div id="modal" class="overlay hidden"><div id="mbody"></div></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

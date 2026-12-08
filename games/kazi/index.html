@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Kazı Kazan</title>
+<link rel="stylesheet" href="../../shared/ui.css">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+<div id="app">
+  <aside id="left">
+    <div class="money"><span class="lab">NAKİT</span><b id="money">$0</b><small>Borç: <span id="debt"></span></small></div>
+    <div class="ptitle">🎟 BİLETLER</div><div id="tickets"></div>
+    <div class="ptitle">🍽 İŞ</div><button class="row" id="bplate"><span>Tabak yıka</span><b id="platepay"></b></button>
+    <div class="ptitle">👥 MASALAR</div><div id="feed"></div>
+  </aside>
+  <main id="desk">
+    <div id="phone" title="Patron">☎</div>
+    <div id="table"></div>
+    <div id="robot" class="hidden"><div class="rt">🤖 KAZI ROBOTU <small id="rinfo"></small></div><div id="rslots"></div></div>
+    <div id="trash" title="Çöp kutusu (zarar eden bileti sürükle ya da tıkla)">🗑</div>
+    <div id="hintb"></div>
+  </main>
+  <aside id="right">
+    <div class="ptitle">⬆ YÜKSELTMELER</div><div id="upgs"></div>
+    <div class="ptitle">⭐ KALICI ŞANS <small id="perkpts"></small></div><div id="perks"></div>
+    <button class="row" id="blobby"><span>🚪 Lobiye dön</span></button>
+  </aside>
+</div>
+<div id="toast" class="toast"></div><div id="flash" class="on"></div>
+<div id="modal" class="overlay hidden"><div class="card" id="mbody"></div></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
