@@ -54,6 +54,7 @@ const input = new Input(canvas, [
   { act: 'key_KeyE', label: 'E', size: 62, right: 24, bottom: 34 },
   { act: 'key_KeyQ', label: 'Q<br><small>kapsül</small>', size: 62, right: 126, bottom: 108 },
 ]);
+let spin = 0, spinYaw = 0;
 const pl = { p: new THREE.Vector3(0, 0, 6), yaw: 0, pitch: -.15, vy: 0, vel: new THREE.Vector2(), ground: true, veh: null };
 let rmb = false; canvas.addEventListener('mousedown', e => { if (e.button === 2) rmb = true; if (e.button === 0 && (input.locked || touch)) input.pressed.mouse_click = true; }); canvas.addEventListener('contextmenu', e => e.preventDefault());
 const view = new THREE.Group(); camera.add(view); let viewTool = null;
@@ -153,6 +154,8 @@ function hostAct(m, from) {
     blds.push(b); bcastB(); pushState();
   }
   else if (a === 'rm') { const b = blds.find(b => b.id === m.id); if (b) { const d = BD[b.tip]; st.para += (b.tip === 'bant' ? Math.ceil(Math.hypot(b.x2 - b.x, b.z2 - b.z) * d.fiyat) : d.fiyat) * .5; blds = blds.filter(x => x !== b); caps.forEach(c => { if (c.b === b.id) c.b = null; }); bcastB(); pushState(); } }
+  else if (a === 'takla') { const v = 3 * mult(); st.para += v; st.kazanc += v; sendFx({ f: 'money', v, to: from }); }
+  else if (a === 'satranc') { if (!(st.satranc || []).includes(m.i)) { st.satranc = [...(st.satranc || []), m.i]; const v = 150 * mult(); st.para += v; st.kazanc += v; sendFx({ f: 'money', v, to: from }); sendFx({ f: 'toast', s: `♟ Satranç bulmacası çözüldü! (${st.satranc.length}/3)` }); pushState(); } }
   else if (a === 'rock') { const r = st.rocks.find(r => r.id === m.id); if (r) { st.rocks = st.rocks.filter(x => x !== r); const v = 25 * mult(); st.para += v; st.kazanc += v; sendFx({ f: 'money', v, to: from }); sendFx({ f: 'toast', s: '☄️ Meteor parçası satıldı!', to: from }); pushState(); } }
   else if (a === 'flag') { if (!st.bayrak.includes(m.i)) { st.bayrak.push(m.i); st.para += 100; sendFx({ f: 'toast', s: `🏳️ ${FLAGS[m.i]} bayrağı bulundu! +100$ (${st.bayrak.length}/${FLAGS.length})` }); pushState(); } }
   else if (a === 'vunload') { const v = vehs.find(v => v.id === m.id); if (v) v.load = 0; const val = earn(m.kg); sendFx({ f: 'money', v: val, to: from }); }
@@ -307,12 +310,14 @@ function interactTick() {
   for (const b of blds) { const d = Math.hypot(b.x - p.x, b.z - p.z); if ((b.tip === 'garaj' && d < 5.5) || (b.tip === 'yukleyici' && d < 2.4)) best = { t: 'bld', o: b }; }
   for (const f of W.flags) if (!st.bayrak.includes(f.i) && Math.hypot(f.x - p.x, f.z - p.z) < 2.5) best = { t: 'flag', o: f };
   for (const r of st.rocks) if (Math.hypot(r.x - p.x, r.z - p.z) < 2.2) best = { t: 'rock', o: r };
+  if (Math.hypot(CHESS.x - p.x, CHESS.z - p.z) < 1.8) best = { t: 'chess' };
   if (!best) for (const c of caps) if (!c.b && Math.hypot(c.x - p.x, c.z - p.z) < 1.5) { best = { t: 'cap', o: c }; break; }
   const names = { malzeme: 'Malzeme Duvarı', yukseltme: 'Yükseltmeler', harita: 'Ay Haritası', teslim: 'Yükünü teslim et (' + ME.load.toFixed(2) + ' kg)', isinlan: 'Işınlanma' };
   let txt = '';
   if (best?.t === 'term') txt = 'E · ' + names[best.o.tip];
   else if (best?.t === 'veh') txt = 'E · ' + VD[best.o.tip].ad + ' sür';
   else if (best?.t === 'bld') txt = best.o.tip === 'garaj' ? 'E · Garaj (araç satın al)' : 'E · Yükünü kapsülle, banda koy';
+  else if (best?.t === 'chess') txt = 'E · Satranç bulmacası (' + (st.satranc || []).length + '/3)';
   else if (best?.t === 'rock') txt = 'E · Meteor parçasını al (+' + fmt(25 * mult()) + ' $)';
   else if (best?.t === 'flag') txt = 'E · Bayrağı al: ' + best.o.ad;
   else if (best?.t === 'cap') txt = 'E · Kapsülü al (' + best.o.kg.toFixed(1) + ' kg ' + best.o.k + ')';
@@ -322,7 +327,8 @@ function interactTick() {
   else if (best.t === 'veh') { pl.veh = best.o.id; best.o.drv = room?.id; vc.sp = 0; pl.yaw = 0; pl.pitch = 0; view.visible = false; toast('W/S gaz-fren · A/D dön · hareket ederken temizler · Q boşalt · E in'); }
   else if (best.t === 'bld') { if (best.o.tip === 'garaj') openPanel('garaj', best.o); else if (ME.load > 0) { const b = best.o; act({ a: 'cap', x: b.x + Math.sin(b.rot) * 1.5, z: b.z + Math.cos(b.rot) * 1.5, kg: ME.load }); ME.load = 0; chime(); } else toast('Aletin boş'); }
   else if (best.t === 'flag') act({ a: 'flag', i: best.o.i });
-  else if (best.t === 'rock') act({ a: 'rock', id: best.o.id });
+  else if (best.t === 'rock') { act({ a: 'rock', id: best.o.id }); ME.meteor = 1; saveMe(); }
+  else if (best.t === 'chess') chess();
   else if (best.t === 'cap') { const c = best.o; if (c.k === 'toz' && capOf(tool()) - ME.load >= c.kg) { ME.load += c.kg; act({ a: 'grab', id: c.id }); caps = caps.filter(x => x !== c); } else toast(c.k !== 'toz' ? 'İşlenmiş ürün: banda ya da teslim noktasına götür' : 'Aletinde yer yok'); }
 }
 function sellLoad() { if (ME.load <= .001) return toast('Teslim edecek tozun yok'); act({ a: 'sell', kg: ME.load, k: 'toz' }); ME.load = 0; saveMe(); }
@@ -353,6 +359,27 @@ const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE
 const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: .08, color: 0xd8d8dc, transparent: true, opacity: .9, depthWrite: false })); pts.frustumCulled = false; scene.add(pts);
 function puff(x, z, n, s) { for (let k = 0; k < n; k++) { const i = pIdx++ % PN; pPos.set([x + (Math.random() - .5) * s, groundAt(x, z) + .05, z + (Math.random() - .5) * s], i * 3); pVel.set([(Math.random() - .5) * 1.2, .4 + Math.random() * 1.2, (Math.random() - .5) * 1.2], i * 3); pLife[i] = 1; } }
 function tickPuffs(dt) { for (let i = 0; i < PN; i++) { if (pLife[i] <= 0) { pPos[i * 3 + 1] = -999; continue; } pLife[i] -= dt * .8; pVel[i * 3 + 1] -= 1.62 * dt; for (let a = 0; a < 3; a++) pPos[i * 3 + a] += pVel[i * 3 + a] * dt; } pGeo.attributes.position.needsUpdate = true; }
+
+// ================= SATRANÇ MASASI (üste) =================
+const CHESS = { x: -5, z: 9 };
+{ const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { x.fillStyle = (i + j) % 2 ? '#2a2a30' : '#e8e4da'; x.fillRect(i * 32, j * 32, 32, 32); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const g = new THREE.Group(); g.position.set(CHESS.x, groundAt(CHESS.x, CHESS.z), CHESS.z); scene.add(g);
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(.08, .12, .75, 10), new THREE.MeshStandardMaterial({ color: 0x555a60, metalness: .6 })); leg.position.y = .37; g.add(leg);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(.9, .06, .9), [0, 0, 1, 0, 0, 0].map(k => k ? new THREE.MeshStandardMaterial({ map: t }) : new THREE.MeshStandardMaterial({ color: 0x3a3a40 }))); top.position.y = .78; top.castShadow = true; g.add(top);
+  for (let k = 0; k < 6; k++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.03, .045, .12, 8), new THREE.MeshStandardMaterial({ color: k % 2 ? 0x222222 : 0xf2f2f2 })); p.position.set((k % 3 - 1) * .22, .87, (k < 3 ? -1 : 1) * .25); g.add(p); } }
+const PUZ = [
+  { q: 'Beyaz: Şah g1, Kale a1 · Siyah: Şah g8, piyonlar f7 g7 h7. Beyaz oynar, tek hamlede MAT.', o: ['Kale a8', 'Şah f2', 'Kale a7'], ok: 0 },
+  { q: '1.e4 e5 2.Fc4 Ac6 3.Vh5 Af6?? Beyaz oynar, tek hamlede MAT.', o: ['Vezir e5’i alır', 'Vezir f7’yi alır', 'Fil f7’yi alır'], ok: 1 },
+  { q: 'Beyaz: Şah f6, Vezir a7 · Siyah: Şah f8. Beyaz oynar, tek hamlede MAT.', o: ['Vezir c5', 'Şah e6', 'Vezir f7'], ok: 2 },
+];
+function chess() {
+  const left = PUZ.map((p, i) => i).filter(i => !(st.satranc || []).includes(i)); if (!left.length) return toast('♟ Bütün satranç bulmacaları çözüldü. JONAS seninle oynamak istemiyor artık.');
+  const i = left[0], P0 = PUZ[i], d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;font:16px system-ui';
+  d.innerHTML = `<div style="background:#16181f;color:#fff;border:2px solid #ff7a1a;border-radius:12px;padding:18px;max-width:440px"><h3 style="margin:0 0 8px;color:#ff7a1a">♟ Satranç Bulmacası ${i + 1}/3</h3><p>${P0.q}</p>${P0.o.map((o, k) => `<button data-k="${k}" style="display:block;width:100%;margin:6px 0;padding:10px;background:#2a2d38;color:#fff;border:1px solid #ff7a1a55;border-radius:8px;font-weight:700">${o}</button>`).join('')}<button id="cx" style="margin-top:6px;background:none;color:#aaa;border:0">Kapat</button></div>`;
+  document.body.appendChild(d); input.blocked = true; document.exitPointerLock?.();
+  const close = () => { d.remove(); input.blocked = false; if (!touch) canvas.requestPointerLock?.(); };
+  d.querySelector('#cx').onclick = close; d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { if (+b.dataset.k === P0.ok) { act({ a: 'satranc', i }); close(); } else { b.style.background = '#7a2020'; b.textContent += ' ✗'; } });
+}
 
 // ================= METEOR YAĞMURU =================
 // Host belirli aralıklarla temizlenmiş bölgelere meteor düşürür: toz geri gelir, değerli parçalar kalır.
@@ -504,8 +531,9 @@ function loop() {
     const k = Math.min(1, dt * (pl.ground ? 10 : 2)); pl.vel.x += (tx - pl.vel.x) * k; pl.vel.y += (tz - pl.vel.y) * k;
     pl.p.x += pl.vel.x * dt; pl.p.z += pl.vel.y * dt; collide(pl.p, .4);
     const g = groundAt(pl.p.x, pl.p.z);
-    if (pl.ground && input.took('jump')) { pl.vy = 4.2; pl.ground = false; }
-    pl.vy -= 3.6 * dt; pl.p.y += pl.vy * dt; if (pl.p.y <= g) { pl.p.y = g; pl.vy = 0; pl.ground = true; }
+    if (pl.ground && input.took('jump')) { pl.vy = 4.2; pl.ground = false; spin = 0; spinYaw = pl.yaw; }
+    if (!pl.ground) { spin += Math.abs(pl.yaw - spinYaw); spinYaw = pl.yaw; }
+    pl.vy -= 3.6 * dt; pl.p.y += pl.vy * dt; if (pl.p.y <= g) { if (!pl.ground && spin > Math.PI * 1.8) { ME.takla = (ME.takla || 0) + 1; saveMe(); act({ a: 'takla' }); toast('🤸 TAKLA! Şirket akrobasiye para ödüyor.'); } spin = 0; pl.p.y = g; pl.vy = 0; pl.ground = true; }
     if (Math.hypot(pl.vel.x, pl.vel.y) > .5 && pl.ground) bob += dt * 9;
     camera.position.set(pl.p.x, pl.p.y + 1.62 + Math.sin(bob) * .03, pl.p.z); camera.rotation.set(pl.pitch, pl.yaw, 0, 'YXZ');
     cleanTick(dt); interactTick();
@@ -566,5 +594,6 @@ setupKit({ game: 'moon', ad: 'Ay Süpürücüleri', P, amac: 'Ay’ın tamamın�
     { id: 's10', ad: '10 sektör temizle', ok: () => stat.secClean >= 10 }, { id: 's50', ad: '50 sektör temizle', ok: () => stat.secClean >= 50 }, { id: 's150', ad: '150 sektör temizle', ok: () => stat.secClean >= 150 },
     { id: 'k10k', ad: '$10.000 kazan', ok: () => st.kazanc >= 1e4 }, { id: 'k100k', ad: '$100.000 kazan', ok: () => st.kazanc >= 1e5 },
     { id: 'bayrak', ad: 'Bir bayrak bul', ok: () => st.bayrak.length > 0 }, { id: 'bayraklar', ad: 'Bütün bayrakları bul', ok: () => st.bayrak.length >= FLAGS.length },
+    { id: 'takla', ad: 'Havada 360 dön (takla parası)', ok: () => (ME.takla || 0) > 0 }, { id: 'satranc', ad: '3 satranç bulmacasını çöz', ok: () => (st.satranc || []).length >= 3 }, { id: 'meteor', ad: 'Meteor parçası topla', ok: () => !!ME.meteor },
     { id: 'final', ad: 'AY TERTEMİZ', ok: () => st.final },
   ] });

@@ -25,6 +25,7 @@ const SHOP = [ // diğer satın alımlar
   { id: 'motor', ad: 'Makine Motoru', acik: 'Makineler 2 kat hızlı, kolu çevirmene gerek yok.', fiyat: 260 },
   { id: 'vinc', ad: 'Çuval Vinci', acik: 'Makinelere patates taşır: +%50 hız.', fiyat: 420 },
   { id: 'otopilot', ad: 'Vinç Otopilotu', acik: 'Tam otomasyon: makineler +%100 hız.', fiyat: 800 },
+  { id: 'depo', ad: 'Depo & Çuvallama', acik: 'Her 10 soyulmuş patates çuvala girer, depoya gider: çuval başı +4 ₽ prim.', fiyat: 500 },
   { id: 'supurge', ad: 'Patates Süpürgesi', acik: 'Yığından 120 patatesi bir anda soyar.', fiyat: 1200, tek: false },
   { id: 'palto', ad: 'Kışlık Palto', acik: 'Sıcak tutar. Ellerin daha az titrer.', fiyat: 90 },
 ];
@@ -51,6 +52,7 @@ const STORY = [
   { at: 95, tip: 'not', baslik: 'KAĞIT', metin: '"Başkentte bir çizgi çekene madalya veriyorlar. Bu kimin savaşı?"', secim: [['Sakla', { direnis: 1 }], ['Yak', { sadakat: 1 }]] },
   { at: 130, tip: 'pavel', baslik: 'PAVEL', metin: 'Baba, ne yaparsan yap onlar için yapma. Benim için de yapma. Kendin için yap.', secim: [['Her şey senin için oğlum', { baba: 1 }]] },
 ];
+const KOLEKSIYON = [['🪙', 'Eski kopek'], ['💍', 'Paslı yüzük'], ['🔑', 'Küçük anahtar'], ['📜', 'Buruşuk not'], ['🎖️', 'Kırık madalya'], ['🧷', 'Çengelli iğne'], ['🦷', 'Süt dişi (?)'], ['🎲', 'Kemik zar'], ['🪆', 'Minik matruşka'], ['🧿', 'Nazar boncuğu'], ['📷', 'Eski fotoğraf'], ['🥔', 'Kalp şeklinde patates']];
 const ENDINGS = [
   { id: 'sadik', ad: 'VATANIN SADIK İŞÇİSİ', kos: v => v.sadakat >= v.direnis + 2, metin: 'Hangara dön emri geldi. Kotanı doldurdun, madalyanı aldın. Pavel mektuplarına bir daha cevap vermedi.' },
   { id: 'hasat', ad: 'SON HASAT', kos: v => v.koy >= 1 && v.baba >= 2, metin: 'Anahtarla açılan kapının ardında bir tren vardı. Erzakı aç köye götürdün. Seni idama götürürken Pavel son anda geldi.' },
@@ -119,6 +121,9 @@ const winLight = new THREE.SpotLight(0x9fb6d8, 3, 6, .7, .8); winLight.position.
 const motes = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 600 }, (_, i) => [(noise(i, 1) - .5) * 3, noise(i, 2) * 2.5, (noise(i, 3) - .5) * 2][i % 3]), 3)), new THREE.PointsMaterial({ size: .006, color: 0xffd9a0, transparent: true, opacity: .5 }));
 scene.add(motes);
 // makine yeri
+const sacks = []; const sackMat = new THREE.MeshStandardMaterial({ color: 0xa88a5a, roughness: 1 });
+function syncSacks() { const n = Math.min(40, st.cuval || 0); while (sacks.length < n) { const k = sacks.length, m = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), sackMat); m.scale.set(1, 1.3, .9); m.position.set(1.9 - (k % 5) * .3, .2 + Math.floor(k / 5) % 4 * .36, .6 + Math.floor(k / 20) * .35); m.castShadow = true; scene.add(m); sacks.push(m); } }
+setInterval(syncSacks, 1000);
 const machines = [];
 function machineMesh(i) {
   const g = new THREE.Group(); g.position.set(-1.9 + 0, 0, -.9 + i * .6); g.rotation.y = Math.PI / 2; scene.add(g);
@@ -189,7 +194,7 @@ const sk = id => ME.skills[id] || 0;
 const knife = () => KNIVES.find(k => k.id === ME.knife) || KNIVES[0];
 let room = null; const isHost = () => !room || room.isHost;
 function hostDo(m, from) {
-  if (m.a === 'pot') { if (st.kalan <= 0) return; st.kalan--; st.toplam++; st.para += m.v; st.crew[m.n] = (st.crew[m.n] || 0) + 1; }
+  if (m.a === 'pot') { if (st.kalan <= 0) return; st.kalan--; st.toplam++; st.para += m.v; st.crew[m.n] = (st.crew[m.n] || 0) + 1; if (st.own.depo && st.toplam % 10 === 0) { st.cuval = (st.cuval || 0) + 1; st.para += 4; } }
   else if (m.a === 'spend') { if (st.para >= m.c) { st.para -= m.c; if (m.k) { st.own[m.k] = (st.own[m.k] || 0) + 1; if (m.k === 'makine') st.makine++; if (m.k === 'supurge') { const n = Math.min(120, st.kalan); st.kalan -= n; st.toplam += n; } } room?.send({ t: 'ok', to: m.who, k: m.k, c: m.c }); if (!room || m.who === room.id) ok(m.k); } }
   else if (m.a === 'storm') st.firtina = m.v;
   push();
@@ -276,6 +281,7 @@ function finish() {
   const v = eyeQ * PAY * q * bloody * (1 + Math.min(streak, 10) * .05 * (1 + sk('seri'))) * (secs < 20 ? 1.15 : 1);
   act({ a: 'pot', v, n: P.name });
   ME.peeled++; ME.prog++;
+  if (Math.random() < .06) { ME.kol = ME.kol || []; const left = KOLEKSIYON.map((k, i) => i).filter(i => !ME.kol.includes(i)); if (left.length) { const k = left[Math.random() * left.length | 0]; ME.kol.push(k); setTimeout(() => toast(`${KOLEKSIYON[k][0]} Patatesin içinden ${KOLEKSIYON[k][1]} çıktı! Koleksiyon ${ME.kol.length}/${KOLEKSIYON.length}`), 600); } }
   if (ME.prog >= LV(ME.lvl)) { ME.prog = 0; ME.lvl++; ME.sp++; toast(`RÜTBE ${ME.lvl}! Yetenek puanı kazandın ⭐`); chime(); }
   if (bloody < 1) toast('Patatese kan bulaştı! Ödeme yarıya düştü.');
   // fırlat
@@ -293,7 +299,7 @@ function modal(html) { $('mbody').innerHTML = html; $('modal').classList.remove(
 function closeModal() { $('modal').classList.add('hidden'); mode = null; }
 $('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 function story() { while (ME.story < STORY.length && ME.peeled >= STORY[ME.story].at) { ME.mail.push(ME.story); ME.story++; $('mailbtn').classList.add('new'); toast('✉ Yeni posta!'); } saveMe(); }
-function openMail() {
+function openMail() { if ((ME.kol || []).length) setTimeout(() => { const el = $('mbody'); if (el) el.insertAdjacentHTML('beforeend', `<hr><b>Koleksiyon ${ME.kol.length}/${KOLEKSIYON.length}</b><div style="font-size:22px;letter-spacing:4px">${KOLEKSIYON.map((k, i) => ME.kol.includes(i) ? k[0] : '▫️').join('')}</div>`); }, 0);
   $('mailbtn').classList.remove('new');
   const i = ME.mail.shift(); if (i === undefined) { modal('<h2>POSTA</h2><p>Yeni posta yok. Soymaya devam, yoldaş.</p><div class="ch"><button id="x">Tamam</button></div>'); $('x').onclick = closeModal; return; }
   const s = STORY[i]; mode = 'mail';
@@ -398,5 +404,5 @@ setupKit({ game: 'patates', ad: 'Patates Lütfen', P, pos: { right: 'auto', left
     { id: 'makine', ad: 'İlk makine çalışıyor', ok: () => st.makine >= 1 }, { id: 'makine3', ad: '3 makine', ok: () => st.makine >= 3 },
     { id: 'r5', ad: 'Rütbe 5', ok: () => ME.lvl >= 5 }, { id: 'r10', ad: 'Rütbe 10', ok: () => ME.lvl >= 10 }, { id: 'yetenek', ad: 'Bir yetenek aç', ok: () => Object.keys(ME.skills).length >= 1 },
     { id: 'mektup', ad: 'İlk mektubu oku', ok: () => ME.mail.length >= 1 }, { id: 'mektuplar', ad: 'Bütün mektuplar geldi', ok: () => ME.story >= STORY.length },
-    { id: 'yarim', ad: 'Yığının yarısı bitti', ok: () => st.kalan <= PILE / 2 }, { id: 'son', ad: 'Bir son gör', ok: () => !!ME.ending },
+    { id: 'yarim', ad: 'Yığının yarısı bitti', ok: () => st.kalan <= PILE / 2 }, { id: 'son', ad: 'Bir son gör', ok: () => !!ME.ending }, { id: 'depo', ad: 'Depo & Çuvallama kur', ok: () => !!st.own.depo }, { id: 'cuval10', ad: '10 çuval doldur', ok: () => (st.cuval || 0) >= 10 }, { id: 'kol', ad: 'Koleksiyonu tamamla (12 eşya)', ok: () => (ME.kol || []).length >= KOLEKSIYON.length },
   ] });

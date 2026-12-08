@@ -135,6 +135,7 @@ function hostAct(m, from) {
   else if (m.a === 'cook' && it) { st.items = st.items.filter(i => i !== it); SH.cook = { t: 8 }; }
   else if (m.a === 'sell' && it) { st.gold += ITEMS[it.k].fiyat || 0; st.items = st.items.filter(i => i !== it); fx({ f: 'toast', s: `+${ITEMS[it.k].fiyat} altın` }); if (it.k === 'dev') { st.won = true; fx({ f: 'win' }); } }
   else if (m.a === 'ctl') { if (m.k === 'motor') SH.motor = !SH.motor; if (m.k === 'anchor') SH.anchor = !SH.anchor; if (m.k === 'steer') SH.steer = m.v; if (m.k === 'thr') SH.throttle = Math.max(-.3, Math.min(1, m.v)); }
+  else if (m.a === 'gold') st.gold += m.v;
   else if (m.a === 'repair') { SH.holes = SH.holes.filter(h => h.id !== m.hid); st.tamir = (st.tamir || 0) + 1; }
   else if (m.a === 'fire') fireCannon();
   else if (m.a === 'hit') { const e = st.eg.find(e => e.id === m.id); if (e) { e.hp--; e.kx = m.kx; e.kz = m.kz; if (e.hp <= 0) { st.eg = st.eg.filter(x => x !== e); st.kovdu = (st.kovdu || 0) + 1; } } }
@@ -264,7 +265,7 @@ function play(dt) {
   me.food = Math.max(0, me.food - dt * .5); if (me.food <= 0) me.hp -= dt * 2; if (me.hp <= 0) hurt(0);
   // vuruş
   swingT = Math.max(0, swingT - dt); paddle.rotation.x = swingT > 0 ? -Math.sin(swingT * 10) * .8 : 0;
-  if (input.took('mouse_click') && !input.blocked) { if (me.held) dropHeld(true); else { swingT = .3; if (me.onShip) { const lf = shipG.worldToLocal(camPos().add(fwd().multiplyScalar(1.4))); const g = st.eg.find(e => Math.hypot(e.x - lf.x, e.z - lf.z) < 1.3); if (g) { const d = new THREE.Vector2(g.x - me.L.x, g.z - me.L.z).normalize(); act({ a: 'hit', id: g.id, kx: d.x, kz: d.y }); swoosh(); } } } }
+  if (input.took('mouse_click') && !input.blocked) { if (me.held) dropHeld(true); else { swingT = .3; if (me.onShip) { const lf = shipG.worldToLocal(camPos().add(fwd().multiplyScalar(1.4))); const g = st.eg.find(e => Math.hypot(e.x - lf.x, e.z - lf.z) < 1.3); if (g) { const d = new THREE.Vector2(g.x - me.L.x, g.z - me.L.z).normalize(); act({ a: 'hit', id: g.id, kx: d.x, kz: d.y }); swoosh(); } } else hitCrab(); } }
   if (input.took('key_KeyG') && me.held) dropHeld(false);
   interact();
 }
@@ -304,6 +305,16 @@ const splashes = [];
 function splash(x, z) { PFX.burst(x, .5, z, 'splash', { n: 40 }); const m = add(new THREE.CylinderGeometry(.5, 1.5, 4, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 }), x, 1, z); splashes.push({ m, t: 0 }); }
 function boom() { tone(80, .4, 'sawtooth', .2); }
 function swoosh() { tone(300, .1, 'triangle', .1); }
+
+// ----- ADA CANAVARLARI: dev yengeçler (her oyuncu kendi adasındakileri görür) -----
+const crabs = [], crabSpawned = new Set();
+function crabMesh() { const g = new THREE.Group(), red = new THREE.MeshStandardMaterial({ color: 0xc8401a, roughness: .6 }); const b = new THREE.Mesh(new THREE.SphereGeometry(.7, 14, 10), red); b.scale.set(1.3, .55, 1); b.position.y = .55; b.castShadow = true; g.add(b); for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.SphereGeometry(.28, 10, 8), red); c.scale.set(1, .6, 1.4); c.position.set(s * .9, .6, .55); g.add(c); for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .7), red); l.position.set(s * .8, .25, -.3 + k * .3); l.rotation.z = s * .9; g.add(l); } const e = new THREE.Mesh(new THREE.SphereGeometry(.08), new THREE.MeshBasicMaterial({ color: 0x111111 })); e.position.set(s * .2, .95, .5); g.add(e); } scene.add(g); return g; }
+function crabTick(dt) {
+  if (!me.onShip) { const isl = islOf(me.W.x, me.W.z); if (isl && islandH(me.W.x, me.W.z) > 0 && !crabSpawned.has(isl.ad)) { crabSpawned.add(isl.ad); const n = isl.tip === 'hazine' ? 4 : 2; for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, d = isl.r * .4; const x = isl.x + Math.cos(a) * d, z = isl.z + Math.sin(a) * d; crabs.push({ m: crabMesh(), x, z, hp: isl.tip === 'hazine' ? 5 : 3, cd: 0, isl }); } toast('🦀 Adada dev yengeçler var! Tıklayarak vur.'); } }
+  for (const c of crabs) { if (c.hp <= 0) continue; const dx = me.W.x - c.x, dz = me.W.z - c.z, d = Math.hypot(dx, dz); c.cd -= dt; if (!me.onShip && d < 16 && islandH(c.x + dx / d * .1, c.z + dz / d * .1) > -.2) { c.x += dx / d * 2.6 * dt; c.z += dz / d * 2.6 * dt; } if (!me.onShip && d < 1.4 && c.cd <= 0) { c.cd = 1.1; hurt(9); } c.m.position.set(c.x, Math.max(-.5, islandH(c.x, c.z)), c.z); c.m.rotation.y = Math.atan2(dx, dz); c.m.children[1].rotation.x = c.m.children[2].rotation.x = Math.sin(performance.now() / 120) * .4; }
+}
+function hitCrab() { const f = camPos().add(fwd().multiplyScalar(1.4)); const c = crabs.find(c => c.hp > 0 && Math.hypot(c.x - f.x, c.z - f.z) < 1.7); if (!c) return; c.hp--; swoosh(); const d = new THREE.Vector2(c.x - me.W.x, c.z - me.W.z).normalize(); c.x += d.x * 1.5; c.z += d.y * 1.5; PFX.burst(c.x, 1, c.z, 'chips', { color: 0xc8401a, n: 8 }); if (c.hp <= 0) { scene.remove(c.m); const v = c.isl.tip === 'hazine' ? 40 : 15; act({ a: 'gold', v }); ME_yengec++; toast(`🦀 Yengeç yenildi! +${v} altın`); } }
+let ME_yengec = 0;
 
 // ----- fırtına görselleri -----
 let boltFx = 0; const fogC0 = new THREE.Color(0xa8d8f0), fogC1 = new THREE.Color(0x3a4450);
@@ -360,7 +371,7 @@ function loop() {
   sendT -= dt; if (sendT <= 0 && room) { sendT = 1 / 12; const w = camPos(); send({ t: 'p', id: room.id, n: P.name, c: P.color, x: +w.x.toFixed(2), y: +(w.y - 1.2).toFixed(2), z: +w.z.toFixed(2), r: +(me.yaw + Math.PI).toFixed(2), a: swingT > 0 ? 1 : 0, on: me.onShip, lx: +me.L.x.toFixed(2), lz: +me.L.z.toFixed(2) }); }
   syncWorld(dt); syncItems(); remotes.tick(dt);
   for (const s of splashes) { s.t += dt; s.m.scale.y = 1 + s.t * 2; s.m.material.opacity = Math.max(0, .8 - s.t); if (s.t > 1) scene.remove(s.m); }
-  stormVis(dt);
+  stormVis(dt); crabTick(dt);
   seaU.t.value += dt; sea.position.x = Math.round(camera.position.x / 20) * 20; sea.position.z = Math.round(camera.position.z / 20) * 20;
   sun.position.set(camera.position.x + 30, 60, camera.position.z + 20); sun.target.position.copy(camera.position);
   hudT -= dt; if (hudT <= 0) { hudT = .2; hud(); }
@@ -389,5 +400,6 @@ setupKit({ game: 'cuceler', ad: 'Korsan Cüceler', P, amac: 'Gemiyi birlikte yö
     { id: 'firtina', ad: 'Fırtınaya yakalan', ok: () => st.storm > .8 },
     { id: 'pusula', ad: 'Altın Pusulayı al', ok: () => !!st.upg.pusula },
     { id: 'hazine', ad: 'Hazine Adası’na ulaş', ok: () => nearIsl('hazine') },
+    { id: 'yengec', ad: 'Dev yengeç yen', ok: () => ME_yengec > 0 }, { id: 'yengec5', ad: '5 dev yengeç yen', ok: () => ME_yengec >= 5 },
     { id: 'kazan', ad: 'Dev hazineyi al', ok: () => !!st.won },
   ] });

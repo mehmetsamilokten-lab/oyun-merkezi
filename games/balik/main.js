@@ -62,13 +62,14 @@ void main(){ vec3 c=mix(vec3(.05,.3,.45),vec3(.2,.6,.7),smoothstep(-.4,.4,vH)); 
 #include <fog_fragment>
 }` })); scene.add(sea);
 // ana ada (tepe + deniz feneri) ve gizli ada
+const groundTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#d8d8d8'; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 9000; i++) { const v = 150 + Math.random() * 105 | 0; x.fillStyle = `rgb(${v},${v},${v})`; const a = Math.random() * 256, b = Math.random() * 256; x.fillRect(a, b, 1 + Math.random() * 2, 2 + Math.random() * 5); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(14, 14); t.colorSpace = THREE.SRGBColorSpace; return t; })();
 const ISL = [{ x: 0, z: 0, r: 42, h: 14, ad: 'Fener Adası' }, { x: 320, z: -260, r: 30, h: 6, gizli: true, ad: 'Gizli Ada', f: 5000 },
   { x: -300, z: 200, r: 34, h: 8, ad: 'Mercan Adası', f: 300, bias: { levrek: 3, lufer: 3, altin: .4 } },
   { x: 300, z: 300, r: 28, h: 5, ad: 'Fırtına Kayalığı', f: 1200, bias: { kilic: 4, kopek: 4, gunes: 2 } },
   { x: -340, z: -280, r: 38, h: 16, ad: 'Volkan Adası', f: 2500, bias: { ay: 1.2, kopek: 3, gunes: 3 } }];
 const dock = i => ({ x: ISL[i].x - ISL[i].r * .62, z: ISL[i].z });
 const groundH = (x, z) => { let h = -4; for (const s of ISL) { const d = Math.hypot(x - s.x, z - s.z) / s.r; if (d < 1.1) h = Math.max(h, s.h * Math.max(0, 1 - d * d) ** .8 - .8); } if (x > -3 && x < 3 && z > 30 && z < 72) h = Math.max(h, 1.2); return h; };
-for (const s of ISL) { const geo = new THREE.PlaneGeometry(s.r * 2.3, s.r * 2.3, 70, 70).rotateX(-Math.PI / 2), pp = geo.attributes.position, col = []; for (let i = 0; i < pp.count; i++) { const x = pp.getX(i) + s.x, z = pp.getZ(i) + s.z, h = groundH(x, z); pp.setY(i, h); col.push(...(h < 1 ? [.9, .84, .62] : h > 9 ? [.55, .55, .55] : [.4, .66, .32])); } geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals(); add(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, flatShading: true }), s.x, 0, s.z); }
+for (const s of ISL) { const geo = new THREE.PlaneGeometry(s.r * 2.3, s.r * 2.3, 70, 70).rotateX(-Math.PI / 2), pp = geo.attributes.position, col = []; for (let i = 0; i < pp.count; i++) { const x = pp.getX(i) + s.x, z = pp.getZ(i) + s.z, h = groundH(x, z); pp.setY(i, h); col.push(...(h < 1 ? [.9, .84, .62] : h > 9 ? [.55, .55, .55] : [.4, .66, .32])); } geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals(); add(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, map: groundTex, bumpMap: groundTex, bumpScale: 1.2 }), s.x, 0, s.z); }
 // iskele
 const plank = M(0x8a5a32);
 add(new THREE.BoxGeometry(6, .3, 42), plank, 0, 1.05, 51); for (let z = 32; z < 72; z += 4) for (const x of [-2.8, 2.8]) add(new THREE.CylinderGeometry(.18, .18, 4), M(0x5a3a22), x, -.8, z);
@@ -150,10 +151,10 @@ function fishTick(dt) {
     const R = F.reel, zh = .28 / Math.sqrt(R.hard);
     R.zv += (held ? 2.6 : -2.2) * dt; R.zv *= .94; R.zone = Math.max(0, Math.min(1 - zh, R.zone + R.zv * dt)); if (R.zone <= 0 || R.zone >= 1 - zh) R.zv *= -.3;
     if (Math.random() < dt * 1.5 * R.hard) R.fv = (Math.random() - .5) * 2.2 * R.hard; R.f = Math.max(.02, Math.min(.95, R.f + R.fv * dt));
-    const inZone = R.f >= R.zone && R.f <= R.zone + zh; R.prog += (inZone ? .32 : -.22 * R.hard) * dt;
+    const inZone = R.f >= R.zone && R.f <= R.zone + zh; R.prog += (inZone ? (ME.tok <= 0 ? .16 : .32) : -.22 * R.hard) * dt;
     const el = $('reel'); el.querySelector('.zone').style.cssText = `bottom:${R.zone * 100}%;height:${zh * 100}%`; el.querySelector('.fish').style.bottom = R.f * 100 + '%'; el.querySelector('.prog').style.height = Math.max(0, R.prog) * 100 + '%'; el.querySelector('.fish').textContent = F.fish.ic;
     bobber.position.y = -.1 + Math.sin(performance.now() / 80) * .15; hint('Basılı tut: yeşili balığın üstünde tut');
-    if (R.prog >= 1) { const fish = makeFish(F.fish); if (giveFish(fish)) { toast(`${fish.ic} ${fish.ad} · ${fish.kg} kg! Hemen 360 dön!`); trickWin = { t: 2.6, start: pl.yaw, acc: 0, last: pl.yaw }; chime(); } resetFish(); }
+    if (R.prog >= 1) { PFX.burst(bobber.position.x, .3, bobber.position.z, 'splash', { n: 45, up: 6 }); const fish = makeFish(F.fish); if (giveFish(fish)) { toast(`${fish.ic} ${fish.ad} · ${fish.kg} kg! Hemen 360 dön!`); trickWin = { t: 2.6, start: pl.yaw, acc: 0, last: pl.yaw }; chime(); } resetFish(); }
     else if (R.prog <= 0) { toast('Misina koptu, balık kaçtı!'); resetFish(); }
   }
   const tip = rodTip(); line.geometry.setFromPoints([tip, F.st === 'idle' ? tip : bobber.position]); line.visible = F.st !== 'idle';
@@ -276,7 +277,7 @@ function loop() {
   input.update(); if (touch && input.took('mouse')) input.pressed.mouse_click = true;
   if (!input.blocked) { if (input.took('key_KeyQ')) { ME.sel = (ME.sel + 1) % (3 + ME.inv.length); invUI(); } for (let i = 1; i <= 9; i++) if (input.took('key_Digit' + i)) { ME.sel = Math.min(i - 1, 2 + ME.inv.length); invUI(); } move(dt); hint(''); fishTick(dt); harpoonTick(); dynamiteTick(); interact(dt); trickTick(dt); } else input.takeLook();
   input.took('mouse_click');
-  ME.tok = Math.max(0, ME.tok - dt * .35); if (ME.tok <= 0 && Math.random() < dt * .2) toast('🍗 Açsın! Izgarada balık pişir, F ile ye.');
+  ME.tok = Math.max(0, ME.tok - dt * .35); if (ME.tok <= 0 && Math.random() < dt * .2) toast('🍗 Açsın! Makarayı çekmekte zorlanıyorsun. Izgarada balık pişir, F ile ye.');
   shotsTick(dt);
   if (isHost()) { simHost(dt); hostT -= dt; if (hostT <= 0) { hostT = .15; send({ t: 's', st }); } saveT -= dt; if (saveT <= 0) { saveT = 10; try { localStorage.setItem('balik-oda-' + P.room, JSON.stringify({ para: st.para, kazanc: st.kazanc, yenik: st.yenik, marti: st.marti })); } catch {} } }
   sendT -= dt; if (sendT <= 0 && room) { sendT = 1 / 12; send({ t: 'p', id: room.id, n: P.name, c: P.color, x: +pl.p.x.toFixed(2), y: +pl.p.y.toFixed(2), z: +pl.p.z.toFixed(2), r: +(pl.yaw + Math.PI).toFixed(2), a: 0 }); }

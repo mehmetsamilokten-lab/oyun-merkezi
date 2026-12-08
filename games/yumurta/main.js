@@ -93,11 +93,12 @@ function layerAt(x, y, z, seed) {
   if (r > .24) return 6; return 7;
 }
 let eggMesh;
+const speckTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 64); for (let i = 0; i < 260; i++) { const v = 200 + Math.random() * 55 | 0; x.fillStyle = `rgba(${v - 40},${v - 50},${v - 70},${Math.random() * .5})`; x.beginPath(); x.arc(Math.random() * 64, Math.random() * 64, Math.random() * 2.2, 0, 7); x.fill(); } x.strokeStyle = 'rgba(0,0,0,.12)'; x.strokeRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
 function buildEgg(seed) {
   if (eggMesh) { scene.remove(eggMesh); eggMesh.dispose(); }
   vtype.fill(-1); hp.fill(0); vidx.fill(-1); cells.length = 0;
   for (let iz = -HX; iz <= HX; iz++) for (let iy = -HY; iy <= HY; iy++) for (let ix = -HX; ix <= HX; ix++) { const t = layerAt(ix * VS, iy * VS, iz * VS, seed); if (t < 0) continue; const i = idx(ix, iy, iz); vtype[i] = t; hp[i] = LAY[t].hp; vidx[i] = cells.length; cells.push(i); }
-  eggMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(VS, VS, VS), new THREE.MeshStandardMaterial({ roughness: .6 }), cells.length);
+  eggMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(VS, VS, VS), new THREE.MeshStandardMaterial({ roughness: .55, map: speckTex, bumpMap: speckTex, bumpScale: .4 }), cells.length);
   eggMesh.castShadow = eggMesh.receiveShadow = true; const m = new THREE.Matrix4(), c = new THREE.Color();
   cells.forEach((i, k) => { m.setPosition(...cellPos(i).toArray()); eggMesh.setMatrixAt(k, m); c.setHex(LAY[vtype[i]].c).multiplyScalar(.85 + hash(i, 1, 2) * .3); eggMesh.setColorAt(k, c); });
   // Performans: sadece dışarıdan görünen (komşusu boş) parçalar çizilir; kazdıkça içerisi açılır.
@@ -138,7 +139,7 @@ function hostAct(m, from) {
   else if (m.a === 'bot') { st.bots.push({ id: 'r' + nid++, k: m.k, x: m.x, z: m.z, owner: m.owner, n: m.n, t: 0 }); fx({ f: 'toast', s: `🤖 ${m.n} bir ${m.k === 'botkazi' ? 'Kazı' : 'Toplayıcı'} Robotu kurdu` }); }
   else if (m.a === 'calm') { st.ag = 0; fx({ f: 'toast', s: '🧪 Numune sakinleşti. Tedirginlik sıfırlandı.' }); }
   else if (m.a === 'charge') { if (st.tier < 3) return fx({ f: 'toast', s: 'Patlayıcı izni yok! Önce kemik görevini bitir.', to: from }); st.charges.push({ id: 'c' + nid++, x: m.x, y: m.y, z: m.z, t: 3 }); }
-  else if (m.a === 'catch' && st.chick && !st.done) { st.done = true; st.chick = null; fx({ f: 'end', by: m.n }); }
+  else if (m.a === 'catch' && st.chick && !st.done) { st.done = true; st.chick = null; st.guards = []; fx({ f: 'end', by: m.n }); }
   else if (m.a === 'newegg') { st.egg++; st.q = 0; st.qp = [0, 0, 0, 0, 0, 0]; st.tier = Math.min(st.tier, 2); st.ag = 0; st.done = false; st.chick = null; buildEgg(st.egg); st.bots = []; deb.clear(); debDirty = true; send({ t: 'full', st, hp: Array.from(hp), deb: [...deb] }); fx({ f: 'toast', s: `🥚 Yumurta #${st.egg} geldi!` }); }
 }
 // ----- ROBOTLAR (host) -----
@@ -150,7 +151,7 @@ function simBots(dt) {
   }
 }
 function checkQuest() { const Q = QUESTS[st.q]; if (!Q) return; if (st.qp[Q.t] >= Q.v) { st.q++; if (Q.tier) st.tier = Math.max(st.tier, Q.tier); fx({ f: 'quest', s: Q.msg }); checkQuest(); } }
-function release() { fx({ f: 'toast', s: '🚨 NUMUNE SERBEST KALMIŞTIR! Yakalayın!' }); st.chick = { x: EC.x, z: EC.z + 6, tx: 0, tz: 0, t: 0 }; }
+function release() { fx({ f: 'toast', s: '🚨 NUMUNE SERBEST KALMIŞTIR! Güvenlik robotları devrede! Robotlardan kaç, numuneyi yakala!' }); st.chick = { x: EC.x, z: EC.z + 9, tx: 0, tz: 0, t: 0 }; st.guards = [0, 1, 2].map(k => ({ id: 'g' + k, x: Math.cos(k * 2.1) * 22, z: Math.sin(k * 2.1) * 22, cd: 0 })); }
 function explode(c) {
   const R = 1.7, r = Math.ceil(R / VS); const ci = cellAt(c.x, c.y, c.z); fx({ f: 'boom', x: c.x, y: c.y, z: c.z });
   if (ci < 0) return; const [cx, cy, cz] = [ci % NX - HX, Math.floor(ci / NX) % NY - HY, Math.floor(ci / NX / NY) - HX];
@@ -159,6 +160,7 @@ function explode(c) {
 }
 function simHost(dt) {
   st.ag = Math.max(0, st.ag - dt * .8); simBots(dt);
+  for (const g of st.guards || []) { const ps = [[myId(), pl.p.x, pl.p.z, pl.p.y], ...[...remotes.map].map(([id, r]) => [id, r.m.x, r.m.z, r.m.y])]; let tg = null, td = 1e9; for (const p of ps) { if (p[3] > 1) continue; const d = Math.hypot(p[1] - g.x, p[2] - g.z); if (d < td) { td = d; tg = p; } } g.cd -= dt; if (!tg) continue; const dx = tg[1] - g.x, dz = tg[2] - g.z, l = Math.hypot(dx, dz) || 1; g.x += dx / l * 3.4 * dt; g.z += dz / l * 3.4 * dt; g.r = Math.atan2(dx, dz); if (l < 1.3 && g.cd <= 0) { g.cd = 2; fx({ f: 'zap', to: tg[0], x: g.x, z: g.z }); } }
   for (const c of st.charges) { c.t -= dt; if (c.t <= 0) explode(c); } st.charges = st.charges.filter(c => c.t > 0);
   const ch = st.chick; if (ch) { ch.t -= dt; if (ch.t <= 0) { ch.t = .8 + Math.random() * 1.5; const a = Math.random() * 6.28, d = 6 + Math.random() * 10; ch.tx = Math.cos(a) * d; ch.tz = Math.sin(a) * d; } const dx = ch.tx - ch.x, dz = ch.tz - ch.z, l = Math.hypot(dx, dz); if (l > .2) { ch.x += dx / l * 6 * dt; ch.z += dz / l * 6 * dt; ch.r = Math.atan2(dx, dz); } }
 }
@@ -175,6 +177,7 @@ function onFx(m) {
   if (m.f === 'outburst') { shakeT = 1.6; tone(50, 1.2, 'sawtooth', .3); toast('💢 NUMUNE ÖFKELENDİ! Kovalar döküldü!'); ME.ofke = 1; const d = pl.p.clone().sub(EC).setY(0).normalize(); pl.kb.copy(d.multiplyScalar(14)); pl.vy = 6; ME.kova = []; bucketUI(); saveMe(); }
   if (m.f === 'boom') { PFX.burst(m.x, m.y, m.z, 'spark', { n: 40, sp: 8 }); PFX.burst(m.x, m.y, m.z, 'smoke', { n: 25, sp: 2 }); shakeT = .6; tone(70, .7, 'sawtooth', .3); const p = new THREE.Vector3(m.x, m.y, m.z); booms.push({ m: add(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffaa33, transparent: true }), m.x, m.y, m.z), t: 0 }); if (pl.p.distanceTo(p) < 4) { pl.kb.copy(pl.p.clone().sub(p).setY(0).normalize().multiplyScalar(10)); pl.vy = 5; } }
   if (m.f === 'end') endScreen(m.by);
+  if (m.f === 'zap') { shakeT = .5; tone(160, .3, 'square', .2); pl.kb.copy(pl.p.clone().sub(new THREE.Vector3(m.x, pl.p.y, m.z)).setY(0).normalize().multiplyScalar(12)); pl.vy = 5; if (ME.kova.length) { ME.kova.splice(0, Math.ceil(ME.kova.length / 2)); bucketUI(); } toast('⚡ Güvenlik robotu seni çarptı! Kovanın yarısı döküldü.'); ME.carpildi = 1; }
   if (m.f === 'gift') { ME.para += m.v; ME.robotPara = (ME.robotPara || 0) + (m.sessiz ? m.v : 0); if (!m.sessiz) toast(`💸 ${m.n} sana $${m.v} gönderdi`); saveMe(); }
 }
 const booms = [];
@@ -271,12 +274,14 @@ function invUI() {
 }
 function bucketUI() { const c = {}; for (const t of ME.kova) c[t] = (c[t] || 0) + 1; $('bucket').innerHTML = `🪣 Kova ${ME.kova.length}/${ME.kap}<br>` + (Object.entries(c).map(([t, n]) => `<span style="color:#${LAY[t].c.toString(16).padStart(6, '0')}">■</span> ${LAY[t].ad} x${n}`).join('<br>') || '<small>boş</small>'); }
 function questUI() { const Q = QUESTS[st.q]; $('quest').innerHTML = st.done ? '<b>🐔 Gizem çözüldü!</b>' : Q ? `<b>GÖREV ${st.q + 1}/${QUESTS.length}</b>$${Q.v} değerinde ${LAY[Q.t].ad} teslim et<div class="b"><i style="width:${Math.min(100, st.qp[Q.t] / Q.v * 100)}%"></i></div><small>${Math.min(st.qp[Q.t], Q.v)}/${Q.v} · Yumurta #${st.egg}</small>` : `<b>SON GÖREV</b>Muhafızı dinamitle aş, yumurtanın KALBİNE ulaş.<br><small>Yumurta #${st.egg}</small>`; }
+let cardIn = false;
 function shop() {
+  if (!cardIn) { modal(`<h2>▣ ALET TERMİNALİ</h2><p>Personel kartını tak.</p><div style="font-size:60px;text-align:center">💳</div><button id="card" style="width:100%">Kartı tak</button>`); $('card').onclick = () => { $('card').textContent = 'Okunuyor…'; tone(1200, .08, 'square'); setTimeout(() => { tone(1600, .1, 'square'); cardIn = true; shop(); }, 600); }; return; }
   const has = id => ME.tools.some(t => t.id === id);
   modal(`<h2>▣ ALET TERMİNALİ</h2><p>Bakiye: <b>$${ME.para}</b> · Erişim: ${['TEMEL', 'ORTA', 'PROFESYONEL', 'PROFESYONEL+'][st.tier]}</p>${SHOP.map(s => { const locked = s.tier > st.tier; return `<div class="row"><span><b>${locked ? '🔒 ' : ''}${s.ad}</b><small>${s.acik}</small></span><button data-s="${s.id}" ${locked || ME.para < s.f || (s.id === 'kova' && ME.kap > 15) ? 'disabled' : ''}>$${s.f}</button></div>`; }).join('')}<p><small>Para kişisel. Arkadaşına para göndermek için: </small><button id="give">Yakındakine $20 ver</button></p><button id="mx" style="width:100%;margin-top:8px">Kapat</button>`);
   $('mbody').querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const s = SHOP.find(s => s.id === b.dataset.s); if (ME.para < s.f) return; ME.para -= s.f; if (s.id === 'botkazi' || s.id === 'bottopla') { if (pl.p.y > 1) { ME.para += s.f; return toast('Robotu zemine kur (iskeleden in)'); } act({ a: 'bot', k: s.id, x: +pl.p.x.toFixed(1), z: +pl.p.z.toFixed(1), owner: myId(), n: P.name }); ME.robot = (ME.robot || 0) + 1; } else if (s.id === 'kova') ME.kap = 40; else if (s.id === 'dinamit') { ME.din++; if (!has('dinamit')) ME.tools.push({ id: 'dinamit' }); } else ME.tools.push({ id: s.id, dur: TOOLS[s.id].dur }); tone(880, .15, 'triangle'); saveMe(); invUI(); bucketUI(); toolModel(); shop(); });
   $('give').onclick = () => { if (ME.para < 20) return; let best = null, bd = 6; for (const [id, r] of remotes.map) { const d = r.obj ? r.obj.position.distanceTo(pl.p) : 99; if (d < bd) { bd = d; best = id; } } if (!best) return toast('Yakında kimse yok'); ME.para -= 20; act({ a: 'gift', to: best, v: 20, n: P.name }); invUI(); saveMe(); toast('$20 gönderildi'); };
-  $('mx').onclick = closeM;
+  $('mx').onclick = () => { cardIn = false; closeM(); };
 }
 function simon() {
   let round = 0, seq = [], pos = 0, busy = true;
@@ -298,12 +303,14 @@ canvas.addEventListener('mousedown', e => { if (e.button === 0 && (input.locked 
 const debMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(.2, .2, .2), new THREE.MeshStandardMaterial({ roughness: .6 }), 6000); debMesh.count = 0; scene.add(debMesh);
 function debVis() { if (!debDirty) return; debDirty = false; const m = new THREE.Matrix4(), c = new THREE.Color(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1); let k = 0; for (const [id, d] of deb) { if (k >= 6000) break; q.setFromEuler(new THREE.Euler(hash(d.x, 1, 0) * 6, hash(d.z, 2, 0) * 6, 0)); m.compose(new THREE.Vector3(d.x, d.y, d.z), q, s); debMesh.setMatrixAt(k, m); debMesh.setColorAt(k, c.setHex(LAY[d.t].c)); k++; } debMesh.count = k; debMesh.instanceMatrix.needsUpdate = true; if (debMesh.instanceColor) debMesh.instanceColor.needsUpdate = true; }
 const chickM = new THREE.Group(); scene.add(chickM); chickM.visible = false; { const w = M(0xffffff); add(new THREE.SphereGeometry(.45, 14, 10), w, 0, .55, 0, chickM).scale.set(1, .9, 1.25); add(new THREE.SphereGeometry(.28, 12, 8), w, 0, 1.05, .35, chickM); add(new THREE.ConeGeometry(.08, .22, 6).rotateX(Math.PI / 2), M(0xffa020), 0, 1.02, .68, chickM); add(new THREE.BoxGeometry(.08, .18, .22), M(0xe02020), 0, 1.36, .35, chickM); for (const s of [-1, 1]) add(new THREE.CylinderGeometry(.03, .03, .3), M(0xffa020), s * .15, .15, 0, chickM); }
-const chargeM = new Map(), botM = new Map();
+const chargeM = new Map(), botM = new Map(), guardM = new Map();
 function botMesh(k) { const g = new THREE.Group(); const body = add(new THREE.BoxGeometry(.9, .9, .9), M(k === 'botkazi' ? 0xe0a030 : 0x30a0e0, { metalness: .5 }), 0, .7, 0, g); add(new THREE.SphereGeometry(.18, 10, 8), new THREE.MeshBasicMaterial({ color: 0x6dff9a }), 0, .85, .46, g); const arm = new THREE.Group(); arm.position.set(0, 1.1, 0); g.add(arm); add(new THREE.BoxGeometry(.12, .12, 1.2), M(0x888888, { metalness: .7 }), 0, 0, .6, arm); if (k === 'botkazi') add(new THREE.BoxGeometry(.5, .08, .08), M(0xaab0b8, { metalness: .8 }), 0, 0, 1.2, arm); else add(new THREE.CylinderGeometry(.25, .3, .3, 12), M(0x333333), 0, -.1, 1.2, arm); for (const s of [-1, 1]) add(new THREE.CylinderGeometry(.2, .2, .12, 12).rotateZ(Math.PI / 2), M(0x222222), s * .5, .2, 0, g); g.userData.arm = arm; scene.add(g); return g; }
 function syncVis(dt) {
   debVis();
   chickM.visible = !!st.chick; if (st.chick) { chickM.position.set(st.chick.x, Math.abs(Math.sin(performance.now() / 90)) * .2, st.chick.z); chickM.rotation.y = st.chick.r || 0; }
   for (const b of st.bots) { let m = botM.get(b.id); if (!m) { m = botMesh(b.k); m.position.set(b.x, 0, b.z); botM.set(b.id, m); } if (b.k === 'botkazi' && b.hit >= 0 && b.hit !== undefined) { const p = cellPos(b.hit); m.rotation.y = Math.atan2(p.x - b.x, p.z - b.z); m.userData.arm.rotation.x = -Math.abs(Math.sin(performance.now() / 160)) * .9 + (p.y - 1.4) * -.15; } else m.rotation.y += dt * .5; }
+  for (const g of st.guards || []) { let m = guardM.get(g.id); if (!m) { m = botMesh('guard'); m.scale.setScalar(1.3); m.children[0].material = M(0xc02020, { metalness: .5 }); const sl = new THREE.PointLight(0xff2020, 6, 6); sl.position.y = 2; m.add(sl); m.userData.sl = sl; guardM.set(g.id, m); } m.position.set(g.x, 0, g.z); m.rotation.y = g.r || 0; m.userData.sl.color.setHex(Math.sin(performance.now() / 120) > 0 ? 0xff2020 : 0x2040ff); }
+  for (const [id, m] of guardM) if (!(st.guards || []).find(g => g.id === id)) { scene.remove(m); guardM.delete(id); }
   for (const [id, m] of chargeM) if (!st.charges.find(c => c.id === id)) { scene.remove(m); chargeM.delete(id); }
   for (const c of st.charges) { let m = chargeM.get(c.id); if (!m) { m = add(new THREE.CylinderGeometry(.08, .08, .35), new THREE.MeshStandardMaterial({ color: 0xd02020, emissive: 0xff3000 }), c.x, c.y, c.z); chargeM.set(c.id, m); } m.material.emissiveIntensity = Math.sin(performance.now() / (40 + c.t * 60)) > 0 ? 1.5 : 0; }
   for (const b of booms) { b.t += dt; b.m.scale.setScalar(1 + b.t * 6); b.m.material.opacity = Math.max(0, 1 - b.t * 2); if (b.t > .5) scene.remove(b.m); } for (let i = booms.length - 1; i >= 0; i--) if (booms[i].t > .5) booms.splice(i, 1);
@@ -347,5 +354,5 @@ setupKit({ game: 'yumurta', ad: 'Dev Yumurta', P, amac: 'Dev yumurtayı kat kat 
     { id: 'keski', ad: 'Keski al', ok: () => ME.tools.some(t => t.id === 'keski') }, { id: 'kazma3', ad: 'Kazma III', ok: () => ME.tools.some(t => t.id === 'kazma3') }, { id: 'kova', ad: 'Büyük kova', ok: () => ME.kap > 15 },
     { id: 'robot', ad: 'İlk robotu kur', ok: () => (ME.robot || 0) > 0 }, { id: 'robot3', ad: '3 robot çalışıyor', ok: () => st.bots.length >= 3 }, { id: 'robotpara', ad: 'Robotlar $200 kazandırdı', ok: () => (ME.robotPara || 0) >= 200 },
     { id: 'sakin', ad: 'Numuneyi sakinleştir', ok: () => !!ME.sakin }, { id: 'ofke', ad: 'Numune öfkelendi (hayatta kaldın)', ok: () => !!ME.ofke },
-    { id: 'kristal', ad: 'Kristal sat', ok: () => st.qp[5] > 0 }, { id: 'kalp', ad: 'Kalbe ulaş', ok: () => !!st.chick || st.done }, { id: 'tavuk', ad: 'GİZEMİ ÇÖZ', ok: () => st.done }, { id: 'egg2', ad: 'İkinci yumurta', ok: () => st.egg >= 2 },
+    { id: 'kristal', ad: 'Kristal sat', ok: () => st.qp[5] > 0 }, { id: 'kalp', ad: 'Kalbe ulaş', ok: () => !!st.chick || st.done }, { id: 'tavuk', ad: 'GİZEMİ ÇÖZ', ok: () => st.done }, { id: 'carpildi', ad: 'Güvenlik robotuna yakalan', ok: () => !!ME.carpildi }, { id: 'egg2', ad: 'İkinci yumurta', ok: () => st.egg >= 2 },
   ] });

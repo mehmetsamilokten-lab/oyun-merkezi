@@ -3,8 +3,8 @@ import { setupKit } from '../../shared/kit.js';
 // ===================== İÇERİK =====================
 const DEBT = 10_000_000;
 const TICKETS = [
-  { id: 'cifte', ad: 'Çifte Şans', fiyat: 10, renk: ['#3a8a4a', '#bfe8a8'], cells: 3, k: 2, sym: ['🍒', '🍋', '🔔', '⭐', '🍀'], tab: [['🍒', 1, .22], ['🍋', 2, .12], ['🔔', 4, .05], ['⭐', 12, .015]], acik: '2 aynı sembol eşleştir' },
-  { id: 'hizli', ad: 'Hızlı Para', fiyat: 100, renk: ['#e8892a', '#ffe0a8'], cells: 6, k: 3, sym: ['💵', '💰', '💎', '🃏', '⭐', '🎲'], tab: [['💵', 1, .2], ['💰', 2.5, .1], ['💎', 6, .04], ['⭐', 25, .01]], acik: '3 aynı sembol', kilit: 150 },
+  { id: 'cifte', ad: 'Çifte Şans', fiyat: 10, renk: ['#3a8a4a', '#bfe8a8'], cells: 3, k: 2, sym: ['🍒', '🍋', '🔔', '⭐', '🍀', '🍇', '🍉'], tab: [['🍒', 1, .22], ['🍋', 2, .12], ['🔔', 4, .05], ['⭐', 12, .015]], acik: '2 aynı sembol eşleştir' },
+  { id: 'hizli', ad: 'Hızlı Para', fiyat: 100, renk: ['#e8892a', '#ffe0a8'], cells: 6, k: 3, sym: ['💵', '💰', '💎', '🃏', '⭐', '🎲', '🪙', '💳'], tab: [['💵', 1, .2], ['💰', 2.5, .1], ['💎', 6, .04], ['⭐', 25, .01]], acik: '3 aynı sembol', kilit: 150 },
   { id: 'elma', ad: 'Yeşil Elma', fiyat: 1000, renk: ['#5aa02c', '#e6f7c0'], cells: 9, k: 3, sym: ['🍏', '🍎', '🐝', '🍃', '🌳', '🐛'], tab: [['🍏', 1, .2], ['🍎', 3, .09], ['🐝', 8, .03], ['🌳', 40, .006]], acik: '3 aynı sembol', kilit: 3000 },
   { id: 'hazine', ad: 'Gömülü Hazine', fiyat: 25000, renk: ['#8a5a2a', '#f2dcae'], cells: 9, k: 3, sym: ['🗝️', '💰', '🏴‍☠️', '⚓', '💎', '🦜'], tab: [['🗝️', 1, .2], ['⚓', 3, .1], ['💰', 8, .035], ['💎', 50, .005]], acik: 'Hazineyi bul: 3 aynı', kilit: 60000 },
   { id: 'kedi', ad: 'Şanslı Kedi', fiyat: 500000, renk: ['#c23a7a', '#ffd6ea'], cells: 12, k: 3, sym: ['🐱', '🐟', '🧶', '🍀', '💎', '🥛', '🐭'], tab: [['🐟', 1, .2], ['🧶', 3, .1], ['💎', 10, .03], ['🐱', 100, .004]], acik: 'JACKPOT: 3 kedi = x100', kilit: 1500000 },
@@ -98,7 +98,16 @@ function bindTicket(t) {
   });
   t.el.addEventListener('pointerup', e => { if (mode === 'drag') dropTicket(t, e); mode = null; });
 }
+// ----- efektler: kazıma talaşı, kazanma konfetisi, JACKPOT -----
+const fxCss = document.createElement('style'); fxCss.textContent = `.shav{position:fixed;width:5px;height:3px;border-radius:2px;pointer-events:none;z-index:50;animation:shav .7s ease-in forwards}@keyframes shav{to{transform:translate(var(--dx),60px) rotate(400deg);opacity:0}}
+.conf{position:fixed;top:-20px;width:9px;height:14px;pointer-events:none;z-index:80;animation:conf linear forwards}@keyframes conf{to{transform:translate(var(--dx),110vh) rotate(900deg)}}
+.jack{position:fixed;inset:0;z-index:79;display:flex;align-items:center;justify-content:center;pointer-events:none;font:900 clamp(40px,10vw,110px) system-ui;color:#ffd34a;text-shadow:0 0 30px #ff8a00,0 6px 0 #a04000;animation:jk 2.2s ease forwards}@keyframes jk{0%{transform:scale(.2);opacity:0}15%{transform:scale(1.15);opacity:1}80%{opacity:1}100%{transform:scale(1);opacity:0}}
+.shake{animation:shk .5s}@keyframes shk{20%,60%{transform:translate(-8px,4px)}40%,80%{transform:translate(8px,-4px)}}`; document.head.appendChild(fxCss);
+function shavings(t, x, y, n = 3) { const r = t.foil.getBoundingClientRect(), sx = r.width / t.foil.width, col = t.T.renk[0]; for (let i = 0; i < n; i++) { const e = document.createElement('div'); e.className = 'shav'; e.style.left = r.left + x * sx + 'px'; e.style.top = r.top + y * sx + 'px'; e.style.background = i % 2 ? '#c8c8c8' : col; e.style.setProperty('--dx', (Math.random() - .5) * 60 + 'px'); document.body.appendChild(e); setTimeout(() => e.remove(), 750); } }
+function confetti(n = 60) { const cols = ['#ffd34a', '#ff4a6a', '#4ad0ff', '#7dff6a', '#c46aff']; for (let i = 0; i < n; i++) { const e = document.createElement('div'); e.className = 'conf'; e.style.left = Math.random() * 100 + 'vw'; e.style.background = cols[i % cols.length]; e.style.animationDuration = 1.6 + Math.random() * 1.6 + 's'; e.style.setProperty('--dx', (Math.random() - .5) * 200 + 'px'); document.body.appendChild(e); setTimeout(() => e.remove(), 3400); } }
+function jackpot(v) { confetti(160); const j = document.createElement('div'); j.className = 'jack'; j.textContent = 'JACKPOT! ' + fmt(v); document.body.appendChild(j); setTimeout(() => j.remove(), 2300); document.body.classList.remove('shake'); void document.body.offsetWidth; document.body.classList.add('shake'); S.jackpot = (S.jackpot || 0) + 1; }
 function scratch(t, x0, y0, x1, y1) {
+  if (Math.random() < .45) shavings(t, x1, y1);
   const x = t.foil.getContext('2d'); x.globalCompositeOperation = 'destination-out'; x.lineCap = 'round'; x.lineWidth = coinR() * 2; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1 + .1, y1); x.stroke(); x.globalCompositeOperation = 'source-over';
   sfx.scr(); checkCells(t);
 }
@@ -110,7 +119,7 @@ function checkCells(t) {
 function resolve(t) {
   t.done = true; S.xp[t.T.id] = (S.xp[t.T.id] || 0) + (t.manual ? (S.perks.pxp ? 3 : 1) * 3 : 1);
   const r = document.createElement('div'); r.className = 'res ' + (t.prize > 0 ? 'win' : 'lose'); r.textContent = t.prize > 0 ? `KAZANDIN ${fmt(t.prize)}` : `KAYBETTİN -${fmt(t.T.fiyat)}`; t.el.appendChild(r);
-  if (t.prize > 0) { addMoney(t.prize); sfx.win(t.prize / t.T.fiyat); if (t.prize >= t.T.fiyat * 10) brag(`${P.name} ${t.T.ad} biletinden ${fmt(t.prize)} kazandı! 🎉`); }
+  if (t.prize > 0) { addMoney(t.prize); sfx.win(t.prize / t.T.fiyat); if (t.prize >= t.T.fiyat * 10) jackpot(t.prize); else confetti(Math.min(80, 15 + (t.prize / t.T.fiyat) * 8)); if (t.prize >= t.T.fiyat * 10) brag(`${P.name} ${t.T.ad} biletinden ${fmt(t.prize)} kazandı! 🎉`); }
   else sfx.lose();
   if (t.bonus) { toast('🎁 BONUS: bedava ' + t.T.ad + ' bileti!'); setTimeout(() => newTicket(t.T, !t.manual), 900); }
   setTimeout(() => { if (tickets.includes(t)) { t.el.style.transition = 'transform .4s, opacity .4s'; t.el.style.transform = 'translateY(-40px) scale(.9)'; t.el.style.opacity = '0'; setTimeout(() => remove(t), 400); } }, t.prize > 0 ? 1500 : 2200);
@@ -248,5 +257,5 @@ setupKit({ game: 'kazi', ad: 'Kazı Kazan', P, amac: 'Tabak yıkayıp para kazan
     ...TICKETS.map(T => ({ id: 'b_' + T.id, ad: `${T.ad} bileti kazı`, ok: () => (S.xp[T.id] || 0) > 0 })),
     { id: 'robot', ad: 'Kazıyıcı robot al', ok: () => S.upg.robot > 0 }, { id: 'coin', ad: 'Daha iyi bozukluk', ok: () => S.upg.coin >= 2 }, { id: 'sans', ad: 'Şans yükselt', ok: () => S.upg.sans >= 3 },
     { id: 'k1k', ad: '$1.000 kazan', ok: () => S.kazanc >= 1e3 }, { id: 'k100k', ad: '$100.000 kazan', ok: () => S.kazanc >= 1e5 }, { id: 'k1m', ad: '$1.000.000 kazan', ok: () => S.kazanc >= 1e6 },
-    { id: 'patron3', ad: 'Patronu 3 kez öde', ok: () => S.call >= 3 }, { id: 'borc', ad: 'BORCU KAPAT', ok: () => S.borc <= 0 },
+    { id: 'patron3', ad: 'Patronu 3 kez öde', ok: () => S.call >= 3 }, { id: 'jackpot', ad: 'JACKPOT vur (x10 ve üstü)', ok: () => (S.jackpot || 0) > 0 }, { id: 'borc', ad: 'BORCU KAPAT', ok: () => S.borc <= 0 },
   ] });

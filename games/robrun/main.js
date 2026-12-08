@@ -107,7 +107,7 @@ let bag = 0, wanted = 0, wantT = 0, jailT = 0, stunT = 0, car = null, act = null
 const bagCap = () => ME.gad.canta ? 30000 : 10000;
 const cool = {}; // lootId -> zaman (host paylaşır)
 const pl = makeAvatar(P.color, ''); scene.add(pl);
-const input = new Input(canvas, [{ act: 'key_KeyE', label: 'E', size: 74, right: 24, bottom: 120 }, { act: 'key_KeyF', label: 'ARABA', size: 64, right: 110, bottom: 30 }, { act: 'key_KeyQ', label: 'Q', size: 60, right: 24, bottom: 30 }, { act: 'jump', label: 'ZIPLA', size: 56, right: 110, bottom: 110 }]);
+const input = new Input(canvas, [{ act: 'key_KeyG', label: 'KAP', size: 52, right: 190, bottom: 30 }, { act: 'key_KeyY', label: 'PAYLAŞ', size: 52, right: 190, bottom: 92 }, { act: 'key_KeyH', label: 'İHBAR', size: 52, right: 190, bottom: 154 }, { act: 'key_KeyE', label: 'E', size: 74, right: 24, bottom: 120 }, { act: 'key_KeyF', label: 'ARABA', size: 64, right: 110, bottom: 30 }, { act: 'key_KeyQ', label: 'Q', size: 60, right: 24, bottom: 30 }, { act: 'jump', label: 'ZIPLA', size: 56, right: 110, bottom: 110 }]);
 function collide(p, r = .5) { for (const c of colliders) { const dx = p.x - c.x, dz = p.z - c.z, ox = c.hx + r - Math.abs(dx), oz = c.hz + r - Math.abs(dz); if (ox > 0 && oz > 0) { if (ox < oz) p.x += Math.sign(dx) * ox; else p.z += Math.sign(dz) * oz; } } const L = -ORG + 8; p.x = Math.max(-L, Math.min(CITY / 2 + 25, p.x)); p.z = Math.max(-L, Math.min(L, p.z)); }
 const ctrl = new TPController(camera, input, { collide: p => collide(p), speed: 6, dist: 7, camH: 1.8 });
 function spawnAt(k) { const s = places[k]?.[0]; if (s) { pl.position.set(s.x, 0, s.z + B / 2 + 3); pl.rotation.y = 0; } }
@@ -125,6 +125,8 @@ const room = createRoom('robrun-' + P.room, {
     else if (m.t === 'cops') cops = m.c;
     else if (m.t === 'arrest' && m.to === room.id) arrested(m.by);
     else if (m.t === 'snatch' && m.to === room.id) { if (bag > 0) { send({ t: 'loot', to: m.from, v: bag, by: P.name }); toast(`😱 ${m.by} çantanı kapıp kaçtı! ($${bag})`); bag = 0; ME.kapildi = (ME.kapildi || 0) + 1; } }
+    else if (m.t === 'ihbar' && m.to === room.id) { raise(2, `📞 Biri seni polise ihbar etti! (${m.by})`); }
+    else if (m.t === 'loot' && m.to === room.id && m.pay) { bag = Math.min(bagCap() * 2, bag + m.v); toast(`🤝 ${m.by} ganimeti seninle paylaştı: +$${m.v}`); chime(); }
     else if (m.t === 'loot' && m.to === room.id) { bag = Math.min(bagCap() * 2, bag + m.v); ME.kapti = (ME.kapti || 0) + 1; saveMe(); toast(`💰 ${m.by}’in çantasını kaptın! +$${m.v}. Şimdi kaç!`); chime(); }
     else if (m.t === 'stun' && m.to === room.id) { stunT = 3; toast('⚡ Şok yedin!'); }
     else if (m.t === 'heat' && room.isHost) heat[m.id] = { x: m.x, z: m.z, w: m.w, t: performance.now() };
@@ -175,7 +177,9 @@ function robberTick(dt) {
   // kara pazar
   const kp = places.karapazar[0]; if (!car && Math.hypot(pl.position.x - kp.x, pl.position.z - (kp.z + 5)) < 6) { txt = 'E: Kara Pazar'; if (input.took('key_KeyE')) shop(); }
   // şok
-  { let tgt = null; for (const [id, r] of remotes.map) if (r.m.ro === 'hirsiz' && (r.m.b || 0) > 0 && r.obj.position.distanceTo(pl.position) < 2.6) tgt = [id, r]; if (tgt && !car) { txt = `F: ${tgt[1].m.n}’in çantasını kap ($${tgt[1].m.b})`; if (input.took('key_KeyF')) { send({ t: 'snatch', to: tgt[0], from: room.id, by: P.name }); siren(); } } }
+  { let tgt = null; for (const [id, r] of remotes.map) if (r.m.ro === 'hirsiz' && r.obj.position.distanceTo(pl.position) < 2.8) tgt = [id, r]; if (tgt && !car) { const nb = tgt[1].m.b || 0; txt = (nb > 0 ? `G: ${tgt[1].m.n}’in çantasını KAP ($${nb})` : `${tgt[1].m.n} yanında`) + (bag > 1 ? ` · Y: ganimeti PAYLAŞ ($${Math.floor(bag / 2)})` : ''); if (nb > 0 && input.took('key_KeyG')) { send({ t: 'snatch', to: tgt[0], from: room.id, by: P.name }); siren(); } if (bag > 1 && input.took('key_KeyY')) { const v = Math.floor(bag / 2); bag -= v; send({ t: 'loot', to: tgt[0], v, by: P.name, pay: 1 }); ME.paylasti = 1; saveMe(); toast(`🤝 ${tgt[1].m.n} ile ganimeti paylaştın (-$${v})`); } } }
+  // İHBAR: en dolu çantalı hırsızı polise ihbar et (ödül al, onun aranma seviyesi artar)
+  if (ME.role === 'hirsiz' && input.took('key_KeyH')) { let best = null; for (const [id, r] of remotes.map) if (r.m.ro === 'hirsiz' && (r.m.b || 0) > 0 && (!best || r.m.b > best[1].m.b)) best = [id, r]; if (!best) toast('İhbar edecek çantası dolu bir hırsız yok'); else { const v = Math.round(best[1].m.b * .25); ME.bank += v; ME.ihbar = 1; saveMe(); send({ t: 'ihbar', to: best[0], by: P.name }); toast(`📞 ${best[1].m.n}’i ihbar ettin! Muhbir ödülü $${v}. Arkanı kolla…`); } }
   if (input.took('key_KeyQ') && (ME.gad.sok || 0) > 0) { const c = cops.find(c => Math.hypot(c.x - pl.position.x, c.z - pl.position.z) < 9); if (c) { ME.gad.sok--; saveMe(); send({ t: 'copstun', id: c.id }); if (room.isHost) c.stun = 6; toast('⚡ Polis bayıldı!'); } }
   hint(txt);
 }
@@ -283,7 +287,7 @@ window.DBG = { ME, pl, get bag() { return bag; }, set bag(v) { bag = v; }, raise
 // ===================== %100 LİSTESİ =====================
 const soy = t => ((ME.soy || {})[t] || 0) > 0;
 setupKit({ game: 'robrun', ad: 'Hırsız Polis', P, pos: { top: '300px' }, amac: 'Hırsızsan dükkânları soy, parayı motele ya da şehir çıkışına taşı. Polissen hırsızları yakala.',
-  ipuclari: ['E basılı tut: soy. Evlerde alarm kutusu var, önce onu kapat.', 'Yıldızların çoksa polislerden uzak dur, 3 yıldızda helikopter gelir.', 'Parayı motele bırak ya da harita kenarındaki çıkışa koş (x1.5).', 'Kara pazardan alet al: maymuncuk, kırıcı, spor ayakkabı…', 'Dikkat: başka bir hırsız yanına gelip F ile çantanı kapabilir!'],
+  ipuclari: ['E basılı tut: soy. Evlerde alarm kutusu var, önce onu kapat.', 'Yıldızların çoksa polislerden uzak dur, 3 yıldızda helikopter gelir.', 'Parayı motele bırak ya da harita kenarındaki çıkışa koş (x1.5).', 'Kara pazardan alet al: maymuncuk, kırıcı, spor ayakkabı…', 'Yanındaki hırsızın çantasını G ile KAP, Y ile ganimeti PAYLAŞ, H ile en zengin hırsızı polise İHBAR et.'],
   ctx: () => `rol ${ME.role} · çanta ${bag} · banka ${Math.round(ME.bank)} · yıldız ${wanted}`,
   goals: [
     { id: 'kafe', ad: 'Kafeyi soy', ok: () => soy('kafe') }, { id: 'market', ad: 'Marketi soy', ok: () => soy('market') }, { id: 'benzin', ad: 'Benzinliği soy', ok: () => soy('benzinlik') },
@@ -292,5 +296,5 @@ setupKit({ game: 'robrun', ad: 'Hırsız Polis', P, pos: { top: '300px' }, amac:
     { id: 'y5', ad: '5 yıldızla aranan ol', ok: () => wanted >= 5 }, { id: 'kilik', ad: 'İzini kaybettir', ok: () => ME.role === 'hirsiz' && wanted === 0 && (ME.soy && Object.keys(ME.soy).length > 0) && ME.bank > 0 },
     { id: 'gad1', ad: 'Kara pazardan alet al', ok: () => Object.keys(ME.gad).length >= 1 }, { id: 'gadAll', ad: 'Bütün aletleri al', ok: () => GADGETS.every(g => ME.gad[g.id]) },
     { id: 'hapis', ad: 'Yakalan (olur böyle şeyler)', ok: () => (ME.yakalandi || 0) > 0 }, { id: 'polis', ad: 'Polis olarak oyna', ok: () => ME.role === 'polis' },
-    { id: 'lv5', ad: 'Seviye 5', ok: () => lvl() >= 5 }, { id: 'kap', ad: 'Arkadaşının çantasını kap', ok: () => (ME.kapti || 0) > 0 },
+    { id: 'lv5', ad: 'Seviye 5', ok: () => lvl() >= 5 }, { id: 'kap', ad: 'Arkadaşının çantasını kap', ok: () => (ME.kapti || 0) > 0 }, { id: 'paylas', ad: 'Ganimeti paylaş', ok: () => !!ME.paylasti }, { id: 'ihbar', ad: 'Birini ihbar et', ok: () => !!ME.ihbar },
   ] });
