@@ -1,7 +1,10 @@
 // Ortak oyun araçları: HUD, ses, modal, lobiye dönüş, host-otoriter ağ yardımcıları.
-// Kullanım: import { $, toast, hint, tone, chime, Modal, lobbyButton, HostSync } from '../../shared/kit.js?v=0912-0117';
-import { createRoom, qs } from './net.js?v=0912-0117';
-import { V } from '../ver.js?v=0912-0117';
+// Kullanım: import { $, toast, hint, tone, chime, Modal, lobbyButton, HostSync } from '../../shared/kit.js?v=1210-2002';
+import { createRoom, qs } from './net.js?v=1210-2002';
+import { V } from '../ver.js?v=1210-2002';
+import { sfx } from './sfx.js?v=1210-2002';
+import { prefs as juicePrefs, setPref as setJuicePref } from './juice.js?v=1210-2002';
+export { sfx };
 // Yeni sürüm yayınlandıysa (tarayıcı eski dosyayı tutuyorsa) sayfayı taze adresle yeniden aç
 fetch(new URL('../version.json', import.meta.url).href + '?' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => { if (j.v !== V && V !== 'dev') { const q = new URLSearchParams(location.search); if (q.get('r')) return; q.set('r', Date.now()); location.replace(location.pathname + '?' + q); } }).catch(() => {});
 
@@ -79,7 +82,7 @@ export function setupKit(o) {
 #kitpop textarea{width:100%;box-sizing:border-box;min-height:80px;border-radius:8px;border:1px solid #0003;padding:8px;font:15px system-ui;margin-top:8px}
 #kittoast{position:fixed;left:50%;top:18%;transform:translateX(-50%) scale(.9);z-index:61;background:linear-gradient(90deg,#e0a030,#f5c860);color:#2a1a00;padding:10px 18px;border-radius:12px;font:800 16px system-ui;opacity:0;transition:.3s;pointer-events:none;box-shadow:0 6px 20px #0006}#kittoast.on{opacity:1;transform:translateX(-50%) scale(1)}`;
   document.head.appendChild(css);
-  const bar = document.createElement('div'); bar.id = 'kitbar'; if (o.pos) Object.assign(bar.style, o.pos); bar.innerHTML = `<button id="kitgoal">🏆 <span></span></button><button id="kitbug" title="Eksik / hata bildir">🐞</button><button id="kithelp">❔</button>`; document.body.appendChild(bar);
+  const bar = document.createElement('div'); bar.id = 'kitbar'; if (o.pos) Object.assign(bar.style, o.pos); bar.innerHTML = `<button id="kitset" title="Ses ve görüntü ayarları">⚙️</button><button id="kitgoal">🏆 <span></span></button><button id="kitbug" title="Eksik / hata bildir">🐞</button><button id="kithelp">❔</button>`; document.body.appendChild(bar);
   const tst = document.createElement('div'); tst.id = 'kittoast'; document.body.appendChild(tst);
   const upd = () => { bar.querySelector('#kitgoal span').textContent = `%${Math.round(done.length / o.goals.length * 100)}`; };
   const pop = (html, binds = {}) => { close(); const d = document.createElement('div'); d.id = 'kitpop'; d.innerHTML = `<div class="k">${html}</div>`; d.onclick = e => { if (e.target === d) close(); }; document.body.appendChild(d); document.exitPointerLock?.(); for (const [s, f] of Object.entries(binds)) d.querySelectorAll(s).forEach(el => el.onclick = () => f(el)); return d; };
@@ -95,9 +98,23 @@ export function setupKit(o) {
     d.querySelector('#gh').onclick = () => { const t = text(); open(`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(`[${o.ad}] ${[...sel][0] || 'Not'}: ${(d.querySelector('#kbt').value || '').slice(0, 50)}`)}&body=${encodeURIComponent(t)}&labels=geri-bildirim`, '_blank'); d.querySelector('#kbm').textContent = 'GitHub sayfası açıldı: orada yeşil "Submit" düğmesine bas. Claude bunları okuyabiliyor.'; };
     d.querySelector('#cp').onclick = async () => { try { await navigator.clipboard.writeText(text()); d.querySelector('#kbm').textContent = 'Kopyalandı! Claude ile sohbete yapıştır.'; } catch { d.querySelector('#kbt').value = text(); d.querySelector('#kbm').textContent = 'Kutudaki yazıyı seçip kopyala.'; } };
   };
+  const showSet = () => {
+    const st = sfx.settings(), row = (k, ad, v) => `<div class="g" style="align-items:center"><span style="width:110px">${ad}</span><input type="range" min="0" max="1" step=".05" value="${v}" data-k="${k}" style="flex:1"></div>`;
+    const q = (() => { try { return localStorage.getItem('ogm-kalite'); } catch { return null; } })();
+    const d = pop(`<h2>⚙️ Ayarlar</h2>${row('master', '🔊 Genel ses', st.master)}${row('music', '🎵 Müzik', st.music)}${row('sfx', '💥 Efektler', st.sfx)}${row('amb', '🌊 Ortam sesi', st.amb)}${row('shake', '📳 Ekran sallanması', juicePrefs.shake)}
+      <div class="g"><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="kfl" ${juicePrefs.flash ? '' : 'checked'} style="width:auto;margin:0"> Parlamaları azalt</label></div>
+      <div class="g" style="align-items:center"><span style="width:110px">🖥️ Grafik</span><button class="chip ${q !== 'dusuk' && q !== 'yuksek' ? 'on' : ''}" data-q="">Otomatik</button><button class="chip ${q === 'dusuk' ? 'on' : ''}" data-q="dusuk">Düşük (tablet)</button><button class="chip ${q === 'yuksek' ? 'on' : ''}" data-q="yuksek">Yüksek</button></div>
+      <br><button id="x">Kapat</button>`, { '#x': close });
+    d.querySelectorAll('input[type=range]').forEach(r => r.oninput = () => { const k = r.dataset.k, v = +r.value; if (k === 'shake') setJuicePref('shake', v); else sfx.setVol(k, v); if (k === 'sfx') sfx.play('click'); });
+    d.querySelector('#kfl').onchange = e => setJuicePref('flash', e.target.checked ? 0 : 1);
+    d.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { try { b.dataset.q ? localStorage.setItem('ogm-kalite', b.dataset.q) : localStorage.removeItem('ogm-kalite'); } catch {} location.reload(); });
+  };
+  bar.querySelector('#kitset').onclick = showSet;
+  sfx.scene(o.game);
   bar.querySelector('#kitgoal').onclick = showGoals; bar.querySelector('#kitbug').onclick = showBug; bar.querySelector('#kithelp').onclick = showHelp;
   const introKey = 'ogm-intro-' + o.game; if (!localStorage.getItem(introKey)) { try { localStorage.setItem(introKey, '1'); } catch {} setTimeout(showHelp, 900); }
-  let tT; const award = g => { done.push(g.id); save(); upd(); tst.textContent = `🏆 ${g.ad}  (%${Math.round(done.length / o.goals.length * 100)})`; tst.classList.add('on'); clearTimeout(tT); tT = setTimeout(() => tst.classList.remove('on'), 2600); tone(784, .12, 'triangle'); setTimeout(() => tone(1175, .2, 'triangle'), 110); if (done.length === o.goals.length) setTimeout(() => pop(`<h2>🎉 %100 TAMAMLANDI!</h2><p>${o.ad} oyununun bütün hedeflerini bitirdin.</p><button id="x">Harika</button>`, { '#x': close }), 2800); };
+  let tT; const award = g => { done.push(g.id); save(); upd(); tst.textContent = `🏆 ${g.ad}  (%${Math.round(done.length / o.goals.length * 100)})`; tst.classList.add('on'); clearTimeout(tT); tT = setTimeout(() => tst.classList.remove('on'), 2600); sfx.play('levelup'); if (done.length === o.goals.length) { sfx.play('fanfare'); }
+    if (done.length === o.goals.length) setTimeout(() => pop(`<h2>🎉 %100 TAMAMLANDI!</h2><p>${o.ad} oyununun bütün hedeflerini bitirdin.</p><button id="x">Harika</button>`, { '#x': close }), 2800); };
   setInterval(() => { for (const g of o.goals) if (!done.includes(g.id)) { let ok = false; try { ok = g.ok(); } catch {} if (ok) { award(g); break; } } }, 1000);
   upd();
   return { done: id => { const g = o.goals.find(g => g.id === id); if (g && !done.includes(id)) award(g); }, open: showGoals };

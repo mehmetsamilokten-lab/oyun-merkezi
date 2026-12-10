@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WORLD, FLAGS } from './data.js?v=0912-0117';
+import { WORLD, FLAGS } from './data.js?v=1210-2002';
 const { S, N, SECTOR, DENS, BASE_R, ST_R } = WORLD;
 export const PX = N / S;
 

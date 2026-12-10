@@ -4,13 +4,13 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { GAMES } from './games.js?v=0912-0117';
-import { Input, TPController } from './shared/input.js?v=0912-0117';
-import { makeAvatar } from './shared/avatar.js?v=0912-0117';
-import { createRoom, Remotes, params, saveProfile, qs } from './shared/net.js?v=0912-0117';
-import { goalPct } from './shared/kit.js?v=0912-0117';
-import { setupFun } from './lobby-fun.js?v=0912-0117';
-import { V } from './ver.js?v=0912-0117';
+import { GAMES } from './games.js?v=1210-2002';
+import { Input, TPController } from './shared/input.js?v=1210-2002';
+import { makeAvatar } from './shared/avatar.js?v=1210-2002';
+import { createRoom, Remotes, params, saveProfile, qs } from './shared/net.js?v=1210-2002';
+import { goalPct, sfx } from './shared/kit.js?v=1210-2002';
+import { setupFun } from './lobby-fun.js?v=1210-2002';
+import { V } from './ver.js?v=1210-2002';
 // Sürüm kontrolü: tarayıcı eski dosyaları önbellekte tutuyorsa uyar
 { const b = document.createElement('div'); b.style.cssText = 'position:fixed;left:12px;bottom:8px;z-index:30;font:600 11px system-ui;color:#8a7a5a;opacity:.8'; b.textContent = 'sürüm ' + V; document.body.appendChild(b);
   fetch('version.json?' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => { if (j.v !== V) { const u = document.createElement('div'); u.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:99;background:#e0a030;color:#2a1a00;padding:10px 16px;border-radius:12px;font:800 15px system-ui;box-shadow:0 6px 20px #0005;cursor:pointer'; u.textContent = '🔄 Yeni sürüm var! Dokun ve yenile (olmazsa Mac: Cmd+Shift+R)'; u.onclick = () => { const q = new URLSearchParams(location.search); q.set('r', Date.now()); location.href = location.pathname + '?' + q; }; if (!new URLSearchParams(location.search).get('r')) setTimeout(() => u.onclick(), 2500); document.body.appendChild(u); } }).catch(() => {}); }
@@ -345,7 +345,7 @@ function enter() {
   else { me.position.set(0, 0, 13); me.rotation.y = Math.PI; }
   ctrl = new TPController(camera, input, { collide, camCollide, speed: 7, yaw, dist: 6.5 });
   input.blocked = false; if (!touch) canvas.requestPointerLock?.();
-  startNet(); audio();
+  startNet(); audio(); sfx.scene('lobi');
 }
 document.getElementById('go').onclick = enter;
 for (const id of ['iname', 'iroom']) document.getElementById(id).addEventListener('keydown', e => e.key === 'Enter' && enter());
@@ -370,7 +370,7 @@ let toastT = 0;
 function toast(s) { toastEl.textContent = s; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 2600); }
 let leaving = false;
 function teleport(d) {
-  if (leaving) return; leaving = true; whoosh(); input.blocked = true;
+  if (leaving) return; leaving = true; whoosh(); sfx.duck(.2, 1); input.blocked = true;
   document.getElementById('flash').classList.add('on'); document.exitPointerLock?.();
   room?.send({ t: 'bye', id: room.id });
   setTimeout(() => { location.href = d.G.disari ? d.G.url : d.G.url + qs(P); }, 750);

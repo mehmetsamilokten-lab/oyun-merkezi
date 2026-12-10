@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { Input, TPController } from '../../shared/input.js?v=0912-0117';
-import { makeAvatar } from '../../shared/avatar.js?v=0912-0117';
-import { createRoom, Remotes, params, qs } from '../../shared/net.js?v=0912-0117';
-import { setupKit } from '../../shared/kit.js?v=0912-0117';
-import { makeGfx } from '../../shared/gfx.js?v=0912-0117';
-import { place as placeModel, scatter } from '../../shared/models.js?v=0912-0117';
+import { Input, TPController } from '../../shared/input.js?v=1210-2002';
+import { makeAvatar } from '../../shared/avatar.js?v=1210-2002';
+import { createRoom, Remotes, params, qs } from '../../shared/net.js?v=1210-2002';
+import { setupKit } from '../../shared/kit.js?v=1210-2002';
+import { makeGfx } from '../../shared/gfx.js?v=1210-2002';
+import { place as placeModel, scatter } from '../../shared/models.js?v=1210-2002';
 
 // ===================== ŞEHİR VERİSİ =====================
 const B = 40, R = 12, N = 8, CITY = N * B + (N + 1) * R; // blok, yol, blok sayısı

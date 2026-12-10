@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { Input } from '../../shared/input.js?v=0912-0117';
-import { makeAvatar } from '../../shared/avatar.js?v=0912-0117';
-import { createRoom, Remotes, params, qs } from '../../shared/net.js?v=0912-0117';
-import { toast, hint, tone, chime, setupKit } from '../../shared/kit.js?v=0912-0117';
-import { makeGfx } from '../../shared/gfx.js?v=0912-0117';
-import { Particles } from '../../shared/fx.js?v=0912-0117';
+import { Input } from '../../shared/input.js?v=1210-2002';
+import { makeAvatar } from '../../shared/avatar.js?v=1210-2002';
+import { createRoom, Remotes, params, qs } from '../../shared/net.js?v=1210-2002';
+import { toast, hint, tone, chime, setupKit } from '../../shared/kit.js?v=1210-2002';
+import { makeGfx } from '../../shared/gfx.js?v=1210-2002';
+import { Particles } from '../../shared/fx.js?v=1210-2002';
 
 // ===================== İÇERİK =====================
 // Katmanlar (dıştan içe). ag: vuruş başına tedirginlik, val: satış değeri
