@@ -10,4 +10,5 @@ export const GAMES = [
   { id: 'balik',   ad: 'Büyük Balık',       alt: 'Balıkçılık',      url: 'games/balik/', renk: ['#5ef2e0', '#0a6ea8'], hazir: true },
   { id: 'yumurta', ad: 'Dev Yumurta',       alt: 'Yumurtayı Kır',   url: 'games/yumurta/', renk: ['#fff4d6', '#e0a96d'], hazir: true },
   { id: 'robrun',  ad: 'Hırsız Polis',      alt: 'Rob Run',         url: 'games/robrun/', renk: ['#6fa8ff', '#ff3b3b'], hazir: true },
+  { id: 'tuse',    ad: 'Tuşe',              alt: 'Piyano Öğren',    url: 'games/tuse/', renk: ['#ff9a7a', '#1f6f78'], hazir: true },
 ];
