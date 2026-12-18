@@ -1,7 +1,7 @@
 // Ortak hafif parçacık efektleri: toz, kıvılcım, su sıçraması, kırıntı. Tek çizim çağrısı, kendi döngüsü var.
 // Kullanım: const fx = new Particles(scene); fx.burst(x, y, z, 'dust', { color: 0xc9a040, n: 20 });
 import * as THREE from 'three';
-import { bind } from './juice.js?v=1210-2002';
+import { bind } from './juice.js?v=1812-ses';
 
 const PRE = {
   dust: { color: 0xc8b088, n: 18, sp: 1.6, up: 1.2, g: -1.5, life: 1.1, size: .16, add: false },

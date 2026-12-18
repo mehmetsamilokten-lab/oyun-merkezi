@@ -9,7 +9,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import * as juice from './juice.js?v=1210-2002';
+import * as juice from './juice.js?v=1812-ses';
 
 export function quality() {
   const o = (() => { try { return localStorage.getItem('ogm-kalite'); } catch { return null; } })();

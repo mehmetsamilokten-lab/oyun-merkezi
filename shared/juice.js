@@ -5,7 +5,7 @@
 //   import { feedback, shake, popText, flash } from '../../shared/juice.js?v=...';
 //   feedback('medium', { pos: mesh.position, sound: 'hit', text: '+50', color: '#ffd34a' });
 import * as THREE from 'three';
-import { play, duck } from './sfx.js?v=1210-2002';
+import { play, duck } from './sfx.js?v=1812-ses';
 
 const KEY = 'ogm-his';
 export const prefs = (() => { try { return { shake: 1, flash: 1, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { shake: 1, flash: 1 }; } })();
